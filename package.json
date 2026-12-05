@@ -9,7 +9,6 @@
     "test:notebook": "node test/vmtest2.js && node test/vmtest3.js && node test/vmtest4.js",
     "test:engine": "node test/enginetest.js && node test/goldentest.js && node test/propstest.js",
     "test:pages": "node test/uitest.js",
-    "test:python": "cd python && python3 test_canal_view.py",
     "test": "npm run build && npm run test:notebook && npm run test:engine && npm run test:pages"
   },
   "devDependencies": {

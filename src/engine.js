@@ -1,5 +1,5 @@
-// Canal View engine: exact JavaScript port of the Python `canalview` generator.
-// Same seed + same settings => same puzzle and same name as `python canal_view.py generate ...`.
+// Canal View engine: JavaScript port of the original Python implementation (git tag `python-final`).
+// The same seed and settings still give the same puzzle and name; test/goldentest.js checks this against recorded Python data.
 const CV = (function () {
 'use strict';
 const UNK = 0, SH = 1, WH = 2;

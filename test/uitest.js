@@ -19,7 +19,7 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('buttons switch to running state',$('#go').disabled&&!$('#stop').disabled);
   ok('a finished puzzle appears',await until(()=>!$('#res').hidden));
   const py=JSON.parse(fs.readFileSync(require('path').join(__dirname,'fixtures','golden.json'),'utf8')).puzzles.find(x=>x.settings.seed===208&&x.settings.rows===10).text;
-  ok('same name as the Python CLI',$('#name').textContent==='10x10-glacier-cypress-banjo');
+  ok('same name as the golden fixture',$('#name').textContent==='10x10-glacier-cypress-banjo');
   ok('same board as the recorded reference puzzle (golden)',$('#txt').value.startsWith(py+'\n\n[name]\n'));
   const T=()=>$('#txt').value,has=x=>T().includes(x);
   ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 1')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
