@@ -4,3 +4,4 @@ node_modules/
 canal-view-log-*.json
 logs/
 !test/fixtures/*.json
+package-lock.json

@@ -16,7 +16,7 @@ Open `dist/canal_view_generator.html` to generate a puzzle (same seed + settings
 | `dist/` | the built standalone pages (committed, so the files can be used as they are) |
 | `tools/build.js` | builds `dist/` from `src/` (`npm run build`) |
 | `test/` | node tests; `npm install` once for jsdom, then `npm test` |
-| `python/` | the original Python implementation, kept until the port is finished (tag `python-final` marks its last state) |
+| `docs/` | dropped features |
 | `NOTES.md` | project notes: design decisions, what the author found fun, open ideas |
 
 ## Status
