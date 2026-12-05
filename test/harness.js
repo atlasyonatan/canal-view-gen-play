@@ -1,0 +1,22 @@
+// Runs the REAL notebook page script in a stub DOM. Usage: const h = require('./harness')();  h.run('code in page scope')
+const vm = require('vm'), fs = require('fs'), path = require('path');
+module.exports = function () {
+  const PAGE = [process.env.NOTEBOOK, process.argv[2], path.join(__dirname, '..', 'dist', 'canal_view_notebook.html')].filter(Boolean).find(p => fs.existsSync(p));
+  if (!PAGE) { console.log('Notebook page not found. Usage: node test/<test>.js [path/to/canal_view_notebook.html]'); process.exit(1); }
+  const js = fs.readFileSync(PAGE, 'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
+  const handlers = {}; let now = 1e12;
+  const stub = new Proxy(function () {}, { get: (t, k) => k === 'style' ? { setProperty() {}, removeProperty() {} } : k === 'classList' ? { toggle() {} } : k === 'dataset' ? {} : stub, apply: () => stub, set: () => true });
+  const els = {};
+  const el = id => els[id] || (els[id] = new Proxy({ addEventListener: (n, f) => { handlers[id + ':' + n] = f }, style: { setProperty() {} }, classList: { toggle() {} }, add() {},
+    set innerHTML(v) { this._h = v }, get innerHTML() { return this._h || '' }, set value(v) { this._v = v }, get value() { return this._v || '' } },
+    { get: (t, k) => k in t ? t[k] : stub, set: (t, k, v) => { t[k] = v; return true } }));
+  const ctx = { document: { querySelector: el, addEventListener() {}, createElement: () => stub, body: stub, documentElement: { style: { setProperty() {}, removeProperty() {} } } },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, getComputedStyle: () => ({ getPropertyValue: () => '#123456' }),
+    innerWidth: 1400, innerHeight: 900, addEventListener() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}, Option: function () {},
+    navigator: {}, confirm: () => true, prompt: () => null, alert() {}, console, Date: class extends Date { static now() { return now } }, matchMedia: () => ({ matches: true }) };
+  vm.createContext(ctx); vm.runInContext(js, ctx);
+  let fails = 0, passes = 0;
+  return { run: c => vm.runInContext(c, ctx), els, handlers, advance: ms => { now += ms }, page: PAGE,
+    ok: (n, c) => { if (c) passes++; else fails++; console.log((c ? 'PASS' : 'FAIL') + '  ' + n) },
+    done: label => { console.log(fails ? `\n${fails} FAILED` : `\nall ${label} tests passed (${passes})`); if (fails) process.exitCode = 1 } };
+};

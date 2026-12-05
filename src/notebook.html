@@ -20,6 +20,11 @@ aside{grid-column:3;width:100%;max-width:380px;display:flex;flex-direction:colum
 @media(max-width:1000px){.wrap{display:flex;flex-direction:column;align-items:center;justify-content:center}aside{max-width:520px}}
 h1{font-size:17px;margin:0;display:flex;justify-content:space-between;align-items:baseline}
 #timer{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:400}
+[hidden]{display:none!important}
+#pBar{align-items:center;margin-top:-6px}#pName{font:600 13px ui-monospace,Consolas,monospace;color:var(--mute);word-break:break-word}
+#bInfo{padding:2px 8px;font-size:12px}
+.ps{margin-top:10px}.ps b{font-size:12px}.gen{color:var(--mute);font-size:11px;margin-left:6px}
+.ps pre{margin:3px 0 0;white-space:pre-wrap;word-break:break-word;font:12px/1.35 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;max-height:40vh;overflow:auto}
 .row{display:flex;flex-wrap:wrap;gap:6px}
 button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
@@ -41,6 +46,7 @@ small{color:var(--mute)}
 <div id="grid" oncontextmenu="return false"></div>
 <aside>
 <h1><span>Canal View notebook</span><span id="timer">0:00</span></h1>
+<div id="pBar" class="row" hidden><span id="pName"></span><button id="bInfo" hidden>Info</button></div>
 <div class="row"><button id="bImp">Import board</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bPen">Pen colors</button></div>
 <div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction: close and flip (C)</button><button id="bAb">Abandon world</button></div>
 <div class="row"><button id="bFlag">Flag contradiction cells (F)</button><button id="bNote">Note</button><button id="bAha">Aha</button><button id="bFin">Finish</button></div>
@@ -51,7 +57,7 @@ small{color:var(--mute)}
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
-<p><small>Paste rows of numbers, ? and dots (blank), or the generator's JSON. You can also press Ctrl+V anywhere on the page.</small></p>
+<p><small>Paste rows of numbers, ? and dots (blank), or the generator's JSON. Optional [name], [description] and other [sections] may follow the rows. You can also press Ctrl+V anywhere on the page.</small></p>
 <textarea id="src" spellcheck="false" placeholder="1 . . 1 . ?&#10;. . 2 . . ."></textarea>
 <div class="row" style="margin-top:8px"><button id="bPaste">Paste from clipboard</button><select id="smp"><option value="">Samples…</option></select><span style="flex:1"></span><button id="bLoad">Load board</button><button id="bCancel">Cancel</button></div>
 <div id="impMsg" style="color:var(--p1);min-height:1.4em;margin-top:6px"></div></dialog>
@@ -62,6 +68,12 @@ small{color:var(--mute)}
 <dialog id="nt"><b>Note</b>
 <textarea id="ntText" style="height:110px;margin:8px 0" placeholder="What are you thinking?"></textarea>
 <div class="row"><button id="ntOk">Add note</button><span style="flex:1"></span><button id="ntCancel">Cancel</button></div></dialog>
+
+<dialog id="info"><b id="inTitle">Info</b>
+<div id="inBody"></div>
+<div id="inSpBox" style="margin-top:12px" hidden><button id="inSpBtn"></button> <small>These may hint at the solution or the difficulty.</small></div>
+<div id="inSp"></div>
+<div class="row" style="margin-top:12px"><span style="flex:1"></span><button id="inClose">Close</button></div></dialog>
 
 <dialog id="pn"><b>Pen colors</b>
 <p><small>One line of 3 to 8 hex colors separated by commas: pen 1 is the base board (no guess open), then one per guess depth. Saved for next time.</small></p>
@@ -111,18 +123,41 @@ const elapsed=()=>clk.w?(done?clk.ms:clk.ms+Math.min(Date.now()-clk.w,GAP)):0;
 let cfCb=null;
 function ask(text,ok,cb){$('#cfText').textContent=text;$('#cfOk').textContent=ok;cfCb=cb;$('#cf').showModal()}
 function msg(t){$('#msg').textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>$('#msg').textContent='',3500)}
+const HDR=/^\[(spoiler:)?([a-z][a-z0-9_-]*)\]$/i;   // a whole line like [name] or [spoiler:generator-params]
+function sections(lines){const out=[];let cur=null;
+  for(const l of lines){const m=HDR.exec(l.trim());
+    if(m){cur={key:m[2].toLowerCase(),spoiler:!!m[1],lines:[]};out.push(cur)}else if(cur)cur.lines.push(l.replace(/\s+$/,''))}
+  const seen=new Set();   // empty sections are dropped; if a key repeats, the first one wins
+  return out.map(p=>({key:p.key,spoiler:p.spoiler,text:p.lines.join('\n').replace(/^\n+/,'').replace(/\s+$/,'')}))
+    .filter(p=>p.text&&!seen.has(p.key)&&seen.add(p.key))}
 function parse(s){
   s=s.trim();if(!s)throw Error('Nothing to import.');
-  let rows,cols,cells;
+  let rows,cols,cells,props=[];
   if(s[0]=='{'){const j=JSON.parse(s);rows=j.rows;cols=j.cols;cells=Array(rows*cols).fill(null);
-    for(const[r,c,v]of j.clues)cells[r*cols+c]=v;for(const[r,c]of j.unknown||[])cells[r*cols+c]='?'}
-  else{const L=s.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('```')).map(l=>l.split(/\s+/));
+    for(const[r,c,v]of j.clues)cells[r*cols+c]=v;for(const[r,c]of j.unknown||[])cells[r*cols+c]='?';
+    if(typeof j.name=='string'&&j.name.trim())props.push({key:'name',spoiler:false,text:j.name.trim()})}
+  else{const all=s.split(/\r?\n/).filter(l=>!l.trim().startsWith('```')),h=all.findIndex(l=>HDR.test(l.trim()));
+    const L=(h<0?all:all.slice(0,h)).map(l=>l.trim()).filter(Boolean).map(l=>l.split(/\s+/));
+    if(!L.length)throw Error('No board rows found.');
     rows=L.length;cols=L[0].length;
     if(L.some(r=>r.length!=cols))throw Error('Rows differ in length: '+L.map(r=>r.length).join(', ')+'.');
-    cells=L.flat().map(t=>/^\d+$/.test(t)?+t:t=='?'?'?':null)}
+    cells=L.flat().map(t=>/^\d+$/.test(t)?+t:t=='?'?'?':null);
+    if(h>=0)props=sections(all.slice(h))}
   if(rows<2||cols<2||rows*cols>900)throw Error('Board size '+rows+'×'+cols+' is not supported.');
-  return{rows,cols,cells}}
-function reset(s){P=parse(s);text=s.trim();layers=[newLayer()];hist=[snap()];hi=0;ev=[];clk={ms:0,w:0};done=false;pending=flagMode=false}
+  return{rows,cols,cells,props}}
+// puzzle properties: the name line, and the Info dialog (spoiler sections stay behind a second tap)
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const pName=()=>P.props.find(p=>p.key=='name'&&!p.spoiler),pExtra=()=>P.props.filter(p=>p!==pName());
+const secHtml=p=>`<div class="ps"><b>${esc(p.key)}</b>${p.key.startsWith('generator-')?'<span class="gen">made by the generator</span>':''}<pre>${esc(p.text)}</pre></div>`;
+function showProps(){const nm=pName(),ex=pExtra();
+  $('#pName').textContent=nm?nm.text.split('\n')[0].trim():'';$('#bInfo').hidden=!ex.length;$('#pBar').hidden=!nm&&!ex.length}
+function openInfo(){const nm=pName(),ex=pExtra(),pub=ex.filter(p=>!p.spoiler),sp=ex.filter(p=>p.spoiler);
+  $('#inTitle').textContent=nm?nm.text.split('\n')[0].trim():'Info';
+  $('#inBody').innerHTML=pub.map(secHtml).join('');$('#inSp').innerHTML='';
+  $('#inSpBtn').textContent='Show '+sp.length+' spoiler section'+(sp.length>1?'s':'');$('#inSpBox').hidden=!sp.length;
+  $('#inSpBtn').onclick=()=>{$('#inSp').innerHTML=sp.map(secHtml).join('');$('#inSpBox').hidden=true;log('info',{spoilers:true,keys:sp.map(p=>p.key)});save()};
+  log('info',{spoilers:false,keys:pub.map(p=>p.key)});save();$('#info').showModal()}
+function reset(s){P=parse(s);text=s.trim();layers=[newLayer()];hist=[snap()];hi=0;ev=[];clk={ms:0,w:0};done=false;pending=flagMode=false;showProps()}
 function load(s){reset(s);log('load',{rows:P.rows,cols:P.cols,board:text});save();draw()}
 // save = the event list only; state is rebuilt by replaying it (same path as Load from file)
 function save(){try{localStorage.setItem('cvn',JSON.stringify({text,ev}))}catch{}}
@@ -233,6 +268,7 @@ const startGuess=()=>{pending=!pending;flagMode=false;draw()},toggleFlag=()=>{fl
 $('#bGuess').onclick=startGuess;$('#bFlag').onclick=toggleFlag;
 $('#bClose').onclick=()=>closeWorld(true);$('#bAb').onclick=()=>closeWorld(false);
 $('#bAha').onclick=()=>{log('aha');save();msg('Aha logged.')};
+$('#bInfo').onclick=openInfo;$('#inClose').onclick=()=>$('#info').close();
 $('#bNote').onclick=()=>{$('#ntText').value='';$('#nt').showModal();$('#ntText').focus()};
 $('#ntCancel').onclick=()=>$('#nt').close();
 $('#ntOk').onclick=()=>{const t=$('#ntText').value.trim();$('#nt').close();if(t){log('note',{text:t});save();msg('Note logged.')}};
