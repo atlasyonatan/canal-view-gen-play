@@ -1,5 +1,7 @@
-# Canal View
+# Disclaimer
+Made with [claude.ai](https://claude.ai).
 
+# Canal View
 A generator of Canal View puzzles and a notebook to solve them. Both are single HTML files that work offline, on a phone or a computer, with no installation.
 
 **Canal View rules.** Shade empty cells so that the shaded cells form one orthogonally connected group, no clue cell is shaded, no 2x2 block is fully shaded, and each clue's number equals the total length of the shaded runs leaving it in the four directions (a run stops at an unshaded cell, another clue or the edge). A `?` clue is an unshaded cell with a hidden number.
