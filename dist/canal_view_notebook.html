@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canal View notebook</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2330;--mute:#667284;--line:#cdd4de;--p0:#1f5fd0;--p1:#d33a2c;--p2:#2e8b57;--p3:#8a4fc7;--p4:#cf7f0a;--flag:#e0247f;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--p1:#ff7b6b;--p2:#58c486;--p3:#bb8cf0;--p4:#f0a640;--flag:#ff5fa8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(300px,1fr);gap:24px;align-items:center;min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+#grid{display:grid;border:2px solid var(--ink);background:var(--panel);user-select:none;-webkit-user-select:none;grid-column:2;align-self:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.c{width:var(--s);height:var(--s);box-shadow:inset 0 0 0 .5px var(--line);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;font-size:calc(var(--s)*.44)}
+.c.k{cursor:default}#grid.fm .c{cursor:crosshair}
+.clue{width:82%;height:82%;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
+.sh{width:74%;height:74%;border-radius:3px}.un{width:24%;height:24%;border-radius:50%}
+.ring{position:absolute;inset:1px;border:2px solid currentColor;border-radius:50%;pointer-events:none}
+.rg .sh{width:48%;height:48%}
+.flag{position:absolute;inset:1px;border:2px dashed var(--flag);pointer-events:none}
+aside{grid-column:3;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+@media(max-width:1000px){.wrap{display:flex;flex-direction:column;align-items:center;justify-content:center}aside{max-width:520px}}
+h1{font-size:17px;margin:0;display:flex;justify-content:space-between;align-items:baseline}
+#timer{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--ink);color:var(--panel)}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--p0);outline-offset:2px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+#status{min-height:2.8em}
+.sw{width:16px;height:16px;border-radius:4px;display:inline-block}.w{display:flex;align-items:center;gap:8px;margin-top:4px}.w i{width:12px;height:12px;border-radius:50%;flex:none}
+#msg{color:var(--mute);min-height:1.4em}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:10px;width:min(560px,94vw);padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+textarea{width:100%;height:230px;font:12px/1.3 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical}
+small{color:var(--mute)}
+.c.tp::after{content:'';position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:currentColor;pointer-events:none;animation:tp .26s ease-out forwards}
+@keyframes tp{from{transform:scale(.4);opacity:.35}to{transform:scale(1.7);opacity:0}}
+@media(pointer:coarse){button,select{padding:10px 14px;font-size:15px}.row{gap:8px}}
+</style></head><body>
+<div class="wrap">
+<div id="grid" oncontextmenu="return false"></div>
+<aside>
+<h1><span>Canal View notebook</span><span id="timer">0:00</span></h1>
+<div class="row"><button id="bImp">Import board</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bPen">Pen colors</button></div>
+<div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction: close and flip (C)</button><button id="bAb">Abandon world</button></div>
+<div class="row"><button id="bFlag">Flag contradiction cells (F)</button><button id="bNote">Note</button><button id="bAha">Aha</button><button id="bFin">Finish</button></div>
+<div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bCopy">Copy log</button><button id="bLog">View log</button><button id="bReset">Clear</button></div><input type="file" id="fi" accept=".json,application/json" hidden>
+<div class="box" id="status"></div>
+<div id="msg"></div>
+<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Nothing here checks your logic.</small>
+</aside></div>
+
+<dialog id="imp"><b>Import board</b>
+<p><small>Paste rows of numbers, ? and dots (blank), or the generator's JSON. You can also press Ctrl+V anywhere on the page.</small></p>
+<textarea id="src" spellcheck="false" placeholder="1 . . 1 . ?&#10;. . 2 . . ."></textarea>
+<div class="row" style="margin-top:8px"><button id="bPaste">Paste from clipboard</button><select id="smp"><option value="">Samples…</option></select><span style="flex:1"></span><button id="bLoad">Load board</button><button id="bCancel">Cancel</button></div>
+<div id="impMsg" style="color:var(--p1);min-height:1.4em;margin-top:6px"></div></dialog>
+
+<dialog id="cf"><p id="cfText" style="margin-top:0"></p>
+<div class="row"><button id="cfOk"></button><span style="flex:1"></span><button id="cfNo">Cancel</button></div></dialog>
+
+<dialog id="nt"><b>Note</b>
+<textarea id="ntText" style="height:110px;margin:8px 0" placeholder="What are you thinking?"></textarea>
+<div class="row"><button id="ntOk">Add note</button><span style="flex:1"></span><button id="ntCancel">Cancel</button></div></dialog>
+
+<dialog id="pn"><b>Pen colors</b>
+<p><small>One line of 3 to 8 hex colors separated by commas: pen 1 is the base board (no guess open), then one per guess depth. Saved for next time.</small></p>
+<div class="row"><select id="pre"></select><span id="sw" class="row"></span></div>
+<input id="palIn" spellcheck="false" style="width:100%;margin:8px 0;font:12px ui-monospace,Consolas,monospace;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px">
+<div class="row"><button id="pApply">Apply</button><button id="pCopy">Copy line</button><span style="flex:1"></span><button id="pClose">Close</button></div>
+<div id="pMsg" style="color:var(--p1);min-height:1.4em;margin-top:6px"></div></dialog>
+
+<dialog id="lg"><b>Log</b> <small id="lgInfo"></small>
+<textarea id="lgText" readonly></textarea>
+<div class="row" style="margin-top:8px"><button id="bCopy2">Copy</button><button id="bDl">Download .json</button><span style="flex:1"></span><button id="bClose2">Close</button></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s),GAP=300000;
+const SAMPLES={
+"11×11 with ? clues":`3 . . . . 3 . . . . 3
+. . ? . . . . . 3 . .
+. 5 . . . . . . . 5 .
+. . . ? . . . ? . . .
+. . . . 1 . 1 . . . .
+5 . . . . . . . . . 3
+. . . . 1 . 1 . . . .
+. . . 3 . . . 1 . . .
+. 3 . . . . . . . 5 .
+. . ? . . . . . 3 . .
+? . . . . 1 . . . . 5`,
+"12×12, 3 solutions":`. . 5 . . . . . . . 5 .
+4 . . . . . 1 . . . . .
+. . . . 1 . 3 . 2 . . .
+. . . 1 . . . . . . . .
+. 2 . . . . . . . . 2 .
+. . . . 4 . . . . . 3 .
+. 6 . . . . . 3 . . . .
+. 4 . . . . . . . . 1 .
+. . . . . . . . 3 . . .
+. . . 4 . 1 . 2 . . . .
+. . . . . 1 . . . . . 2
+. 0 . . . . . . . 3 . .`};
+for(const k in SAMPLES)$('#smp').add(new Option(k,k));
+const PRESETS={"Default (theme)":null,"Colorblind-safe":"#0072b2,#d55e00,#009e73,#cc79a7,#e69f00,#56b4e9","Vivid":"#0057ff,#ff2d2d,#00a35a,#9b30ff,#ff8c00,#00b3b3","Soft":"#4f7cac,#d1495b,#66a182,#9a7aa0,#edae49,#00798c"};
+for(const k in PRESETS)$('#pre').add(new Option(k,k));
+let P,text='',layers,hist,hi,ev,clk,done,pending=false,flagMode=false,toastT,pal=null,PN=5;
+const newLayer=()=>({m:{},root:null,flags:[],fl:{}}),snap=()=>JSON.stringify(layers);
+function log(type,d={}){const w=Date.now();
+  if(done&&type!='finish'){if(!MOVES.has(type)&&type!='undo'&&type!='redo'){ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d});return}done=false;clk.w=w}clk.ms=clk.w?clk.ms+Math.min(w-clk.w,GAP):0;clk.w=w;ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d})}
+const elapsed=()=>clk.w?(done?clk.ms:clk.ms+Math.min(Date.now()-clk.w,GAP)):0;
+let cfCb=null;
+function ask(text,ok,cb){$('#cfText').textContent=text;$('#cfOk').textContent=ok;cfCb=cb;$('#cf').showModal()}
+function msg(t){$('#msg').textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>$('#msg').textContent='',3500)}
+function parse(s){
+  s=s.trim();if(!s)throw Error('Nothing to import.');
+  let rows,cols,cells;
+  if(s[0]=='{'){const j=JSON.parse(s);rows=j.rows;cols=j.cols;cells=Array(rows*cols).fill(null);
+    for(const[r,c,v]of j.clues)cells[r*cols+c]=v;for(const[r,c]of j.unknown||[])cells[r*cols+c]='?'}
+  else{const L=s.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('```')).map(l=>l.split(/\s+/));
+    rows=L.length;cols=L[0].length;
+    if(L.some(r=>r.length!=cols))throw Error('Rows differ in length: '+L.map(r=>r.length).join(', ')+'.');
+    cells=L.flat().map(t=>/^\d+$/.test(t)?+t:t=='?'?'?':null)}
+  if(rows<2||cols<2||rows*cols>900)throw Error('Board size '+rows+'×'+cols+' is not supported.');
+  return{rows,cols,cells}}
+function reset(s){P=parse(s);text=s.trim();layers=[newLayer()];hist=[snap()];hi=0;ev=[];clk={ms:0,w:0};done=false;pending=flagMode=false}
+function load(s){reset(s);log('load',{rows:P.rows,cols:P.cols,board:text});save();draw()}
+// save = the event list only; state is rebuilt by replaying it (same path as Load from file)
+function save(){try{localStorage.setItem('cvn',JSON.stringify({text,ev}))}catch{}}
+function apply(e){
+  const top=layers[layers.length-1];
+  switch(e.type){
+    case'mark':top.m[e.c]=e.v;break;
+    case'unmark':delete top.m[e.c];break;
+    case'guess':layers.push({m:{[e.c]:e.v},root:{c:e.c,v:e.v},flags:[],fl:{},pfl:JSON.stringify(layers.map(L=>L.fl))});break;
+    case'flag':top.flags.push(e.c);break;
+    case'unflag':top.flags.splice(top.flags.indexOf(e.c),1);break;
+    case'contradiction':case'abandon':{const L=layers.pop(),par=layers[layers.length-1];
+      if(e.type=='contradiction'){par.m[L.root.c]=3-L.root.v;par.fl[L.root.c]={pen:layers.length,age:-1}}
+      else if(L.pfl){const f=JSON.parse(L.pfl);layers.forEach((l,i)=>{l.fl=f[i]||{};for(const c in l.fl)l.fl[c].age=-1})}}}}
+// every action is a "turn"; a flipped-guess ring is shown for one turn only (undo brings it back)
+function commit(q){for(const L of layers)for(const c in L.fl)if(++L.fl[c].age>=1)delete L.fl[c];
+  hist=hist.slice(0,hi+1);hist.push(snap());hi++;if(!q){save();draw()}}
+const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon']);
+function restore(o){reset(o.puzzle||o.text);
+  for(const e of o.events){if(e.type=='undo'||e.type=='redo'){hi+=e.type=='undo'?-1:1;layers=JSON.parse(hist[hi])}else if(MOVES.has(e.type)){apply(e);commit(true)}}
+  ev=o.events;const l=ev[ev.length-1];clk={ms:l?l.ms:0,w:Date.now()};done=!!l&&l.type=='finish';pending=flagMode=false;save();draw()}
+function mark(c,v){
+  const top=layers[layers.length-1];
+  if(flagMode){const t=top.flags.includes(c)?'unflag':'flag';apply({type:t,c});log(t,{c});return commit()}
+  if(P.cells[c]!==null)return;
+  const e0=eff(c);   // a deeper world may not overwrite (or be rooted on) a cell a lower world already marked
+  if(e0&&(pending||e0[1]<layers.length-1)){msg('That cell is already marked in a lower world.');return}
+  if(pending){pending=false;apply({type:'guess',c,v});log('guess',{c,v});return commit()}
+  const t=top.m[c]===v?'unmark':'mark';apply({type:t,c,v});log(t,{c,v});commit()}
+function closeWorld(flip){
+  if(layers.length<2)return msg('No open guess to close.');
+  const L=layers[layers.length-1],t=flip?'contradiction':'abandon',d={closed:layers.length-1,root:L.root,marks:L.m,flags:L.flags};
+  apply({type:t});flagMode=false;pending=!flip;log(t,d);commit()}
+function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;layers=JSON.parse(hist[hi]);pending=false;log(d<0?'undo':'redo');save();draw()}
+function eff(c){for(let i=layers.length-1;i>=0;i--){const v=layers[i].m[c];if(v)return[v,i]}return null}
+function draw(){
+  const g=$('#grid'),top=layers[layers.length-1],W=innerWidth>1000?innerWidth-32-48-300:innerWidth-32;
+  g.style.setProperty('--s',Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-32)/P.rows)))+'px');
+  g.style.gridTemplateColumns=`repeat(${P.cols},var(--s))`;g.classList.toggle('fm',flagMode);
+  let h='';
+  P.cells.forEach((k,c)=>{
+    let inner='';const e=eff(c);
+    if(k!==null)inner=`<div class="clue">${k}</div>`;
+    else if(e)inner=`<div class="${e[0]==1?'sh':'un'}" style="background:var(--p${e[1]%PN})"></div>`;
+    let rg=false;
+    layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${i%PN})"></i>`}
+      if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${L.fl[c].pen%PN})"></i>`}});
+    if(top.flags.includes(c))inner+='<i class="flag"></i>';
+    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}" data-c="${c}">${inner}</div>`});
+  g.innerHTML=h;
+  const d=layers.length-1;
+  let s=`<b>Pen: <span style="color:var(--p${d%PN})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
+  if(pending)s+=TOUCH?'<br>Tap the root cell: tap = shaded, double-tap = unshaded.':'<br>Click the root cell: left = shaded, right = unshaded.';
+  else if(flagMode)s+='<br>Flag mode: click any cells in the contradiction, numbered ones too.';
+  layers.forEach((L,i)=>{if(i)s+=`<div class="w"><i style="background:var(--p${i%PN})"></i>world ${i}: root (${Math.floor(L.root.c/P.cols)+1},${L.root.c%P.cols+1}) ${L.root.v==1?'shaded':'unshaded'}, ${Object.keys(L.m).length} marks, ${L.flags.length} flags</div>`});
+  $('#status').innerHTML=s;
+  $('#bUndo').disabled=hi<1;$('#bRedo').disabled=hi>=hist.length-1;
+  $('#bClose').disabled=$('#bAb').disabled=d<1;
+  $('#bGuess').classList.toggle('on',pending);$('#bFlag').classList.toggle('on',flagMode)}
+// ---- pen colors ----
+function parsePal(s){const a=s.split(/[\s,;|]+/).filter(Boolean).map(x=>x[0]=='#'?x:'#'+x);
+  if(a.length<3||a.length>8||a.some(x=>!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)))throw Error('Need 3 to 8 hex colors like #1f5fd0, separated by commas.');return a}
+function applyPal(p,store){pal=p;const r=document.documentElement.style;for(let i=0;i<8;i++)r.removeProperty('--p'+i);
+  if(p)p.forEach((c,i)=>r.setProperty('--p'+i,c));PN=p?p.length:5;
+  if(store)try{p?localStorage.setItem('cvn-pal',JSON.stringify(p)):localStorage.removeItem('cvn-pal')}catch{}
+  if(P)draw();showPal()}
+function showPal(){const cs=getComputedStyle(document.documentElement),a=pal||[0,1,2,3,4].map(i=>cs.getPropertyValue('--p'+i).trim());
+  $('#palIn').value=a.join(',');$('#sw').innerHTML=a.map(c=>`<i class="sw" style="background:${c}"></i>`).join('')}
+// ---- log / files ----
+const logJSON=()=>JSON.stringify({app:'canal-view-notebook',v:2,rows:P.rows,cols:P.cols,puzzle:text,
+  started:ev.length&&ev[0].w?new Date(ev[0].w).toISOString():null,note:'ms = active solving time (gaps over 5 min are capped); w = wall-clock epoch ms',events:ev});
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch{
+  const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();return ok}}
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([logJSON()],{type:'application/json'}));
+  a.download='canal-view-log-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';a.click();URL.revokeObjectURL(a.href)}
+function openImport(t){$('#src').value=t||'';$('#impMsg').textContent='';$('#imp').showModal()}
+const g=$('#grid'),TOUCH=typeof matchMedia=='function'&&matchMedia('(pointer:coarse)').matches,DT=200;
+let lastTouch=0,down=null,pend=null;
+// Touch: a tap waits up to DT ms for a second touch on the same cell. No second touch: shaded.
+// Second touch: unshaded (the shaded mark is never drawn). A ripple acknowledges the tap at once.
+function ripple(c){const el=g.querySelector('[data-c="'+c+'"]');if(el&&el.classList){el.classList.add('tp');setTimeout(()=>el.classList.remove('tp'),320)}}
+function commitPend(){if(pend){clearTimeout(pend.timer);const c=pend.c;pend=null;mark(c,1)}}
+g.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const t=e.target.closest('.c');
+  down=t?{id:e.pointerId,x:e.clientX,y:e.clientY,c:+t.dataset.c,t:Date.now()}:null;
+  if(pend&&(!down||down.c!==pend.c))commitPend();      // touch elsewhere: settle the pending single tap
+  else if(pend)clearTimeout(pend.timer)});             // same cell again: hold it, might be a double tap
+g.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'||!down||down.id!==e.pointerId)return;
+  const d=down;down=null;lastTouch=Date.now();
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12||lastTouch-d.t>=400){commitPend();return}   // swipe or long press: not a tap
+  e.preventDefault();ripple(d.c);
+  if(flagMode){commitPend();mark(d.c,1);return}
+  if(pend&&pend.c===d.c){pend=null;mark(d.c,2);ripple(d.c);return}   // double tap (the redraw replaced the cell, so ripple again)
+  commitPend();
+  pend={c:d.c,timer:setTimeout(()=>{pend=null;mark(d.c,1)},DT)}});
+g.addEventListener('pointercancel',()=>{down=null;commitPend()});
+g.addEventListener('mousedown',e=>{if(Date.now()-lastTouch<500)return;const t=e.target.closest('.c');if(!t||e.button==1||e.button>2)return;e.preventDefault();mark(+t.dataset.c,e.button==2?2:1)});
+$('#bImp').onclick=()=>openImport();$('#bCancel').onclick=()=>$('#imp').close();
+$('#cfOk').onclick=()=>{$('#cf').close();const f=cfCb;cfCb=null;if(f)f()};$('#cfNo').onclick=()=>{$('#cf').close();cfCb=null};
+$('#bPaste').onclick=()=>navigator.clipboard.readText().then(t=>$('#src').value=t).catch(()=>$('#impMsg').textContent='Clipboard blocked: press Ctrl+V inside the box.');
+$('#smp').onchange=e=>{if(e.target.value)$('#src').value=SAMPLES[e.target.value];e.target.value=''};
+$('#bLoad').onclick=()=>{try{parse($('#src').value)}catch(x){return $('#impMsg').textContent=x.message}
+  const go=()=>{load($('#src').value);$('#imp').close()};
+  if(ev.length>1)ask('Replace the current board? Save or export the log first if you want to keep it.','Replace',go);else go()};
+document.addEventListener('paste',e=>{if(e.target.tagName=='TEXTAREA'||e.target.tagName=='INPUT')return;const t=e.clipboardData.getData('text');if(t.trim()){e.preventDefault();openImport(t)}});
+$('#bUndo').onclick=()=>go(-1);$('#bRedo').onclick=()=>go(1);
+const startGuess=()=>{pending=!pending;flagMode=false;draw()},toggleFlag=()=>{flagMode=!flagMode;pending=false;draw()};
+$('#bGuess').onclick=startGuess;$('#bFlag').onclick=toggleFlag;
+$('#bClose').onclick=()=>closeWorld(true);$('#bAb').onclick=()=>closeWorld(false);
+$('#bAha').onclick=()=>{log('aha');save();msg('Aha logged.')};
+$('#bNote').onclick=()=>{$('#ntText').value='';$('#nt').showModal();$('#ntText').focus()};
+$('#ntCancel').onclick=()=>$('#nt').close();
+$('#ntOk').onclick=()=>{const t=$('#ntText').value.trim();$('#nt').close();if(t){log('note',{text:t});save();msg('Note logged.')}};
+function checkRules(){ // log-only: rule check of the board as drawn (unmarked cells count as unshaded)
+  const R=P.rows,C=P.cols,sh=P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1),at=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sh[r*C+c];
+  const blocks=[],bad=[];
+  for(let r=0;r<R-1;r++)for(let c=0;c<C-1;c++)if(at(r,c)&&at(r+1,c)&&at(r,c+1)&&at(r+1,c+1))blocks.push([r,c]);
+  P.cells.forEach((k,i)=>{if(typeof k!='number')return;const r0=(i/C)|0,c0=i%C;let got=0;
+    for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=r0+dr,c=c0+dc;at(r,c);r+=dr,c+=dc)got++;
+    if(got!=k)bad.push([r0,c0,k,got])});
+  const seen=new Set();let comps=0;
+  sh.forEach((v,i)=>{if(!v||seen.has(i))return;comps++;const st=[i];seen.add(i);
+    while(st.length){const j=st.pop(),r=(j/C)|0,c=j%C;for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(r+dr)*C+c+dc;
+      if(at(r+dr,c+dc)&&!seen.has(n)){seen.add(n);st.push(n)}}}});
+  const shaded=sh.filter(Boolean).length,unmarked=P.cells.filter((k,i)=>k===null&&!eff(i)).length;
+  return{ok:!blocks.length&&!bad.length&&comps==1,shaded,groups:comps,blocks2x2:blocks,badClues:bad,unmarked}}
+function finish(){
+  let check;try{check=checkRules()}catch(e){check={error:String(e)}}
+  const row=r=>[...Array(P.cols)].map((_,c)=>{const i=r*P.cols+c,e=eff(i);return P.cells[i]!==null?P.cells[i]:e?(e[0]==1?'#':'.'):'-'}).join(' ');
+  const base=[...Array(P.rows)].map((_,r)=>[...Array(P.cols)].map((_,c)=>{const i=r*P.cols+c,v=layers[0].m[i];return P.cells[i]!==null?'c':v==1?'#':v==2?'.':'?'}).join('')).join('/');
+  log('finish',{solved:[...Array(P.rows)].map((_,r)=>row(r)).join('\n'),baseOnly:base,openWorlds:layers.length-1,check});
+  done=true;save();draw();msg('Finished. Save to file or copy the log to share it.')}
+$('#bFin').onclick=()=>{if(done)return;layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
+$('#bCopy').onclick=async()=>msg(await copy(logJSON())?`Log copied (${ev.length} events).`:'Copy blocked: use View log.');
+$('#bLog').onclick=()=>{$('#lgText').value=logJSON();$('#lgInfo').textContent=`${ev.length} events`;$('#lg').showModal()};
+$('#bCopy2').onclick=async()=>{$('#lgInfo').textContent=await copy($('#lgText').value)?'copied':'copy blocked, select the text instead'};
+$('#bDl').onclick=download;$('#bSave').onclick=()=>{download();msg('Saved. Use Load from file to continue later.')};
+$('#bClose2').onclick=()=>$('#lg').close();
+$('#bLoadF').onclick=()=>$('#fi').click();
+$('#fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const o=JSON.parse(await f.text());if(!o.events||!(o.puzzle||o.text))throw Error('not a notebook log');
+    const go=()=>{restore(o);msg(`Loaded ${o.events.length} events.`)};
+    if(ev.length>1)ask('Replace the current session with the file?','Replace',go);else go()}
+  catch(x){msg('Could not load that file: '+x.message)}};
+$('#bReset').onclick=()=>ask('Clear everything? The board goes back to the initial puzzle and the marks, log and timer are reset. This cannot be undone.','Clear',()=>load(text));
+$('#bPen').onclick=()=>{showPal();$('#pMsg').textContent='';$('#pn').showModal()};
+$('#pClose').onclick=()=>$('#pn').close();
+$('#pre').onchange=e=>{const v=PRESETS[e.target.value];e.target.value='';applyPal(v?parsePal(v):null,true)};
+$('#pApply').onclick=()=>{try{applyPal(parsePal($('#palIn').value),true);$('#pMsg').textContent=''}catch(x){$('#pMsg').textContent=x.message}};
+$('#pCopy').onclick=async()=>{$('#pMsg').style.color='var(--mute)';$('#pMsg').textContent=await copy($('#palIn').value)?'Copied.':'Copy blocked: select the line.'};
+addEventListener('keydown',e=>{if(['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName)||document.querySelector('dialog[open]'))return;
+  const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
+  if(m&&k=='z'){e.preventDefault();go(e.shiftKey?1:-1)}else if(m&&k=='y'){e.preventDefault();go(1)}
+  else if(!m&&k=='g')startGuess();else if(!m&&k=='c')closeWorld(true);else if(!m&&k=='f')toggleFlag();
+  else if(k=='escape'){pending=flagMode=false;draw()}});
+addEventListener('resize',()=>P&&draw());
+setInterval(()=>{const s=Math.floor(elapsed()/1000);$('#timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},1000);
+try{const p=JSON.parse(localStorage.getItem('cvn-pal')||'null');if(p)applyPal(p)}catch{}
+try{const sv=JSON.parse(localStorage.getItem('cvn')||'null');if(sv)restore({puzzle:sv.text,events:sv.ev});else load(SAMPLES["11×11 with ? clues"])}
+catch{load(SAMPLES["11×11 with ? clues"])}
+</script></body></html>

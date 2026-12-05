@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canal View generator</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2330;--mute:#667284;--line:#cdd4de;--p0:#1f5fd0;--bad:#c0392b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--bad:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{font-size:17px;margin:0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px}
+label{display:flex;flex-direction:column;gap:3px;color:var(--mute);font-size:12px}
+label.full{grid-column:1/-1}
+input[type=number],input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-width:0}
+input[type=range]{width:100%}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.chk input{width:20px;height:20px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer;font-size:15px}
+button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--ink);color:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--p0);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#status{color:var(--mute);min-height:1.4em}#status.err{color:var(--bad)}
+#name{font:600 20px/1.2 ui-monospace,Consolas,monospace;word-break:break-word}
+small,.mute{color:var(--mute)}
+#board{display:grid;border:2px solid var(--ink);background:var(--panel);margin:10px auto;width:max-content;user-select:none;-webkit-user-select:none}
+.c{width:var(--s);height:var(--s);box-shadow:inset 0 0 0 .5px var(--line);display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.44)}
+.clue{width:82%;height:82%;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600}
+.sh{width:74%;height:74%;border-radius:3px;background:var(--ink);opacity:.8}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mute)}
+textarea{width:100%;height:150px;margin-top:6px;font:12px/1.3 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical}
+#stats div{margin-top:2px}
+</style></head><body>
+<main>
+<h1>Canal View generator</h1>
+<div class="box">
+  <label>Preset<select id="preset"></select></label>
+  <div class="grid2">
+    <label>Rows<input id="rows" type="number" inputmode="numeric" min="4" max="20"></label>
+    <label>Columns<input id="cols" type="number" inputmode="numeric" min="4" max="20"></label>
+    <label class="full">Seed (empty = random)<input id="seed" type="text" inputmode="numeric" placeholder="random" autocomplete="off"></label>
+    <label>Max guess depth<select id="maxd"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="any">any (slow)</option></select></label>
+    <label>Min guess depth<select id="mind"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+    <label class="full">Prefer 1s, big numbers, edges: <b id="biasV"></b><input id="bias" type="range" min="0" max="10" step="1"></label>
+    <label>Canal fill min %<input id="flo" type="number" inputmode="numeric" min="20" max="80"></label>
+    <label>Canal fill max %<input id="fhi" type="number" inputmode="numeric" min="20" max="80"></label>
+    <label class="chk full"><input id="sat" type="checkbox"> Reject puzzles with a giveaway (saturated) clue</label>
+    <label class="full">Min share left open after plain deduction, %<input id="open" type="number" inputmode="numeric" min="0" max="100"></label>
+  </div>
+  <div class="row" style="margin-top:12px"><button id="go" class="go">Generate</button><button id="stop" disabled>Stop</button></div>
+  <div id="status" aria-live="polite"></div>
+</div>
+<div class="box" id="res" hidden>
+  <div id="name"></div>
+  <div class="mute" id="meta"></div>
+  <div id="board"></div>
+  <div id="stats"></div>
+  <div class="row" style="margin-top:10px"><button id="copy">Copy puzzle</button><button id="sol">Show solution</button><button id="next">Next seed</button></div>
+  <details id="det"><summary>Puzzle text</summary><textarea id="txt" readonly></textarea></details>
+</div>
+<small>Same seed and settings give the same puzzle and name as <code>python canal_view.py generate</code>. Paste the copied puzzle into the notebook with Import board.</small>
+</main>
+
+<script id="engine">
+/*ENGINE*/
+</script>
+<script>
+const $=s=>document.querySelector(s);
+const PRESETS={
+ "10×10 (like C)":{rows:10,cols:10,maxd:'1',mind:1,bias:7,flo:50,fhi:60,sat:true,open:70},
+ "12×12 (like D2)":{rows:12,cols:12,maxd:'1',mind:1,bias:3,flo:45,fhi:55,sat:true,open:60},
+ "8×8 (like B2)":{rows:8,cols:8,maxd:'2',mind:1,bias:8,flo:50,fhi:60,sat:true,open:50}};
+for(const k in PRESETS)$('#preset').add(new Option(k,k));$('#preset').add(new Option('Custom','Custom'));
+const FIELDS=['rows','cols','maxd','mind','bias','flo','fhi','open'];
+function fill(p){for(const k of FIELDS)$('#'+k).value=p[k];$('#sat').checked=!!p.sat;$('#biasV').textContent=(p.bias/10).toFixed(1)}
+function formState(){const o={};for(const k of FIELDS)o[k]=$('#'+k).value;o.sat=$('#sat').checked;o.seed=$('#seed').value;return o}
+function save(){try{localStorage.setItem('cvg',JSON.stringify(formState()))}catch{}}
+let saved=null;try{saved=JSON.parse(localStorage.getItem('cvg')||'null')}catch{}
+if(saved&&saved.rows){fill(saved);$('#seed').value=saved.seed||'';$('#preset').value='Custom'}else{fill(PRESETS["10×10 (like C)"]);$('#preset').value="10×10 (like C)"}
+$('#preset').onchange=()=>{const p=PRESETS[$('#preset').value];if(p){fill(p);save()}};
+for(const k of [...FIELDS,'sat','seed'])$('#'+k).addEventListener('input',()=>{if(k=='bias')$('#biasV').textContent=($('#bias').value/10).toFixed(1);if(k!='seed'){const cur=formState(),m=Object.keys(PRESETS).find(n=>FIELDS.every(f=>String(PRESETS[n][f])==String(cur[f]))&&PRESETS[n].sat==cur.sat);$('#preset').value=m||'Custom'}save()});
+
+function read(){
+  const int=(id,lo,hi,label)=>{const t=$('#'+id).value.trim(),v=Number(t);if(t===''||!Number.isInteger(v)||v<lo||v>hi)throw Error(label+' must be a whole number from '+lo+' to '+hi+'.');return v};
+  const rows=int('rows',4,20,'Rows'),cols=int('cols',4,20,'Columns');
+  const flo=int('flo',20,80,'Fill min'),fhi=int('fhi',20,80,'Fill max'),open=int('open',0,100,'Min open');
+  if(flo>fhi)throw Error('Fill min is larger than fill max.');
+  const maxd=$('#maxd').value=='any'?null:Number($('#maxd').value),mind=Number($('#mind').value);
+  if(maxd!==null&&mind>maxd)throw Error('Min guess depth is larger than max guess depth.');
+  const st=$('#seed').value.trim();let seed=null;
+  if(st!==''){seed=Number(st);if(!Number.isInteger(seed)||seed<0||seed>9007199254740991)throw Error('Seed must be a whole number, or empty for random.')}
+  return{rows,cols,seed,maxDepth:maxd,minDepth:mind,interestBias:$('#bias').value/10,fill:[flo/100,fhi/100],avoidSaturated:$('#sat').checked,minOpen:open/100};
+}
+const WORKER_GLUE=`
+self.onmessage=function(e){var m=e.data;if(m.cmd!=='start')return;
+try{var g=CV.makeGenerator(m.settings);self.postMessage({type:'info',seed:g.seed,name:g.name});
+for(;;){var r=g.step();if(r.status==='retry'){self.postMessage({type:'progress',attempt:r.attempt});continue}
+self.postMessage({type:r.status==='ok'?'done':'giveup',r:r});break}}
+catch(err){self.postMessage({type:'error',message:String(err&&err.message||err)})}};`;
+let worker=null,timer=null,running=false,t0=0,S=null,last=null,runId=0,showSol=false;
+const status=(t,err)=>{$('#status').textContent=t;$('#status').className=err?'err':''};
+function setRunning(b){running=b;$('#go').disabled=b;$('#stop').disabled=!b;$('#next').disabled=b}
+function stop(msg){runId++;if(worker){worker.terminate();worker=null}clearTimeout(timer);if(running){setRunning(false);if(msg)status(msg)}}
+function onMsg(m,id){
+  if(id!==runId)return;
+  if(m.type=='info')status(`Generating… seed ${m.seed}`);
+  else if(m.type=='progress')status(`Generating… attempt ${m.attempt} (${((Date.now()-t0)/1000).toFixed(1)} s)`);
+  else if(m.type=='done'){stop();setRunning(false);show(m.r,(Date.now()-t0)/1000)}
+  else if(m.type=='giveup'){stop();setRunning(false);status(`No puzzle met all the filters in ${m.r.attempts} attempts. Try another seed or relax a filter (min open, depth, giveaway clues).`,true)}
+  else if(m.type=='error'){stop();setRunning(false);status('Error: '+m.message,true)}
+}
+function runMain(id){            // fallback when Web Workers are unavailable: one attempt per timer tick
+  let g;try{g=CV.makeGenerator(S)}catch(err){setRunning(false);status('Error: '+err.message,true);return}
+  onMsg({type:'info',seed:g.seed,name:g.name},id);
+  const tick=()=>{if(id!==runId)return;const r=g.step();
+    if(r.status=='retry'){onMsg({type:'progress',attempt:r.attempt},id);timer=setTimeout(tick,0)}
+    else onMsg({type:r.status=='ok'?'done':'giveup',r},id)};
+  timer=setTimeout(tick,0)}
+function start(){
+  stop();
+  try{S=read()}catch(err){status(err.message,true);return}
+  save();setRunning(true);t0=Date.now();status('Generating…');const id=++runId;
+  let usedWorker=false;
+  try{
+    const src=$('#engine').textContent+WORKER_GLUE;
+    worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    worker.onmessage=e=>onMsg(e.data,id);
+    worker.onerror=ev=>{if(id!==runId)return;ev.preventDefault&&ev.preventDefault();worker.terminate();worker=null;runMain(id)};
+    worker.postMessage({cmd:'start',settings:S});usedWorker=true;
+  }catch{worker=null}
+  if(!usedWorker)runMain(id);
+}
+$('#go').onclick=start;
+$('#stop').onclick=()=>stop('Stopped.');
+$('#next').onclick=()=>{if(!last)return;$('#seed').value=String(last.seed+1);save();start()};
+
+function drawBoard(){
+  const r=last,clue=new Map(r.clues),W=Math.min(innerWidth,560)-72,s=Math.max(16,Math.min(44,Math.floor(W/r.cols)));
+  const b=$('#board');b.style.setProperty('--s',s+'px');b.style.gridTemplateColumns=`repeat(${r.cols},${s}px)`;
+  let h='';for(let i=0;i<r.rows*r.cols;i++)h+=clue.has(i)?`<div class="c"><div class="clue">${clue.get(i)}</div></div>`:`<div class="c">${showSol&&r.solution[i]==1?'<div class="sh"></div>':''}</div>`;
+  b.innerHTML=h;$('#sol').textContent=showSol?'Hide solution':'Show solution'}
+function show(r,secs){
+  last=r;showSol=false;$('#res').hidden=false;$('#name').textContent=r.name;
+  const f=S.fill.map(x=>Math.round(x*100));
+  $('#meta').textContent=`seed ${r.seed} · ${r.rows}×${r.cols} · depth ${S.minDepth}–${S.maxDepth==null?'any':S.maxDepth} · prefer ${S.interestBias.toFixed(1)} · fill ${f[0]}–${f[1]}% · ${S.avoidSaturated?'no giveaway clues':'giveaways allowed'} · open ≥ ${Math.round(S.minOpen*100)}%`;
+  const p=r.profile;
+  $('#stats').innerHTML=`<div>${r.clues.length} clues of ${r.rows*r.cols} · guess depth ${r.grade.depth}${r.grade.solved?'':' (beyond graded depth)'} · ${r.attempts} attempt${r.attempts==1?'':'s'} · ${secs.toFixed(1)} s</div>`+
+    `<div class="mute">big (≥4) ${p.big} · ones ${p.ones} · 2s/3s ${p.small} · on edge ${p.edge} · giveaway clues ${r.saturated} · open after plain deduction ${Math.round(r.openShare*100)}%</div>`;
+  $('#txt').value=r.text;drawBoard();status('Done. Copy the puzzle and paste it into the notebook.');
+  if($('#res').scrollIntoView)$('#res').scrollIntoView({block:'start',behavior:'smooth'});
+}
+$('#sol').onclick=()=>{if(!last)return;showSol=!showSol;drawBoard()};
+async function copyText(s){
+  try{await navigator.clipboard.writeText(s);return true}catch{}
+  const a=document.createElement('textarea');a.value=s;a.setAttribute('readonly','');
+  a.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';document.body.append(a);
+  a.focus();a.select();try{a.setSelectionRange(0,s.length)}catch{}
+  let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();return ok}
+$('#copy').onclick=async()=>{if(!last)return;
+  if(await copyText(last.text)){status('Puzzle copied.');return}
+  const d=$('#det');d.open=true;const t=$('#txt');t.focus();t.select();status('Copy blocked: the text is selected below. Long-press it and choose Copy.',true)};
+addEventListener('resize',()=>{if(last)drawBoard()});
+</script>
+</body></html>

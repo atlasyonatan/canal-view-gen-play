@@ -1,0 +1,64 @@
+const {JSDOM}=require('jsdom'),fs=require('fs');
+const PAGE=process.argv[2]||require('path').join(__dirname,'..','dist','canal_view_generator.html');
+const html=fs.readFileSync(PAGE,'utf8');
+let fails=0;const ok=(n,c)=>{if(!c)fails++;console.log((c?'PASS':'FAIL')+'  '+n)};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f())return true;await sleep(20)}return false};
+(async()=>{
+  const errs=[];const copied=[];
+  const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',
+    beforeParse(w){w.addEventListener('error',e=>errs.push(e.message));w.console.error=m=>errs.push(String(m));
+      Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async t=>{copied.push(t)}}})}});
+  const w=dom.window,d=w.document,$=s=>d.querySelector(s);
+  ok('page loads without script errors',errs.length==0);
+  ok('no Worker in this environment: the timer fallback is what gets tested',typeof w.Worker==='undefined');
+  ok('default preset is the 10×10 recipe',$('#preset').value.startsWith('10×10')&&$('#rows').value=='10'&&$('#open').value=='70'&&$('#sat').checked&&$('#mind').value=='1');
+  ok('result box is hidden before generating',$('#res').hidden===true);
+  // seed 208 reproduces the CLI puzzle
+  $('#seed').value='208';$('#go').click();
+  ok('buttons switch to running state',$('#go').disabled&&!$('#stop').disabled);
+  ok('a finished puzzle appears',await until(()=>!$('#res').hidden));
+  const py=require('child_process').execSync('python3 canal_view.py generate --rows 10 --cols 10 --seed 208 --max-depth 1 --min-depth 1 --interest-bias 0.7 --fill-min 0.5 --fill-max 0.6 --avoid-saturated --min-open 0.7 2>/dev/null',{cwd:require('path').join(__dirname,'..','python')}).toString().replace(/\s+$/,'');
+  ok('same name as the Python CLI',$('#name').textContent==='10x10-glacier-cypress-banjo');
+  ok('same puzzle text as the Python CLI',$('#txt').value===py);
+  ok('board has 100 cells and 17 clue circles',d.querySelectorAll('#board .c').length==100&&d.querySelectorAll('#board .clue').length==17);
+  ok('solution is hidden by default',d.querySelectorAll('#board .sh').length==0&&$('#sol').textContent=='Show solution');
+  $('#sol').click();const nsh=d.querySelectorAll('#board .sh').length;
+  ok('Show solution shades the canal',nsh>20&&$('#sol').textContent=='Hide solution');
+  $('#sol').click();ok('Hide solution hides it again',d.querySelectorAll('#board .sh').length==0);
+  ok('buttons are back to idle',!$('#go').disabled&&$('#stop').disabled);
+  ok('meta line shows the settings',/seed 208/.test($('#meta').textContent)&&/open ≥ 70%/.test($('#meta').textContent));
+  ok('stats show clue count and giveaway clues 0',/17 clues of 100/.test($('#stats').textContent)&&/giveaway clues 0/.test($('#stats').textContent));
+  $('#copy').click();await sleep(20);ok('Copy puzzle copies the plain board text',copied.length==1&&copied[0]===py);
+  // next seed
+  $('#next').click();ok('Next seed uses seed+1',$('#seed').value=='209');
+  ok('...and generates another puzzle',await until(()=>!$('#go').disabled)&&$('#name').textContent!=='10x10-glacier-cypress-banjo'&&/seed 209/.test($('#meta').textContent));
+  // empty seed = random: reports the seed it used
+  $('#seed').value='';$('#go').click();await until(()=>!$('#go').disabled);
+  ok('empty seed draws a random one and reports it',/seed \d+/.test($('#meta').textContent)&&$('#seed').value==='');
+  // presets and custom
+  $('#preset').value='8×8 (like B2)';$('#preset').dispatchEvent(new w.Event('change'));
+  ok('choosing a preset fills the form',$('#rows').value=='8'&&$('#maxd').value=='2'&&$('#open').value=='50');
+  $('#rows').value='9';$('#rows').dispatchEvent(new w.Event('input'));
+  ok('editing a field switches to Custom',$('#preset').value=='Custom');
+  // validation
+  const bad=(id,val,rx,label)=>{const old=$('#'+id).value;$('#'+id).value=val;$('#go').click();const m=$('#status').textContent;const good=rx.test(m)&&$('#status').className=='err'&&!$('#go').disabled;$('#'+id).value=old;ok(label,good)};
+  bad('rows','2',/Rows/,'rows out of range is rejected');
+  bad('cols','abc',/Columns/,'non-numeric columns are rejected');
+  bad('seed','-3',/Seed/,'negative seed is rejected');
+  bad('seed','1.5',/Seed/,'fractional seed is rejected');
+  bad('open','150',/open/i,'min open above 100 is rejected');
+  $('#flo').value='60';$('#fhi').value='50';$('#go').click();ok('fill min > max is rejected',/Fill min/.test($('#status').textContent));$('#flo').value='50';$('#fhi').value='60';
+  $('#maxd').value='1';$('#mind').value='2';$('#go').click();ok('min depth > max depth is rejected',/Min guess depth/.test($('#status').textContent));$('#mind').value='1';
+  // stop
+  $('#preset').value='12×12 (like D2)';$('#preset').dispatchEvent(new w.Event('change'));$('#seed').value='5';$('#go').click();$('#stop').click();
+  ok('Stop ends the run and says so',$('#status').textContent=='Stopped.'&&!$('#go').disabled&&$('#stop').disabled);
+  await sleep(300);ok('a stopped run never delivers a late result',$('#status').textContent=='Stopped.');
+  // settings are remembered
+  const ls=JSON.parse(w.localStorage.getItem('cvg'));ok('form is saved to localStorage',ls&&ls.rows=='12');
+  // 'any' depth (exact search) works on a small board
+  $('#rows').value='6';$('#cols').value='6';$('#maxd').value='any';$('#mind').value='0';$('#open').value='0';$('#sat').checked=false;$('#seed').value='9';$('#go').click();
+  ok('max depth "any" generates',await until(()=>!$('#go').disabled)&&!$('#res').hidden&&/seed 9 /.test($('#meta').textContent)&&/depth 0–any/.test($('#meta').textContent));
+  ok('no script errors during the whole run',errs.length==0);
+  console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');w.close();
+})();
