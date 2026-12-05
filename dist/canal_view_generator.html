@@ -254,6 +254,15 @@ class Puzzle {
       this.clueData.push({ i, n, rays });
     }
   }
+  isUnique(reference) { return this.solutions(2, { prefer: reference }).length === 1; }
+  static parse(text) {                     // plain board text: numbers are clues, anything else is a free cell
+    const rows = text.trim().split(/\r?\n/).filter(l => l.trim()).map(l => l.trim().split(/\s+/));
+    const R = rows.length, C = rows[0].length;
+    if (rows.some(r => r.length !== C)) throw new Error('ragged puzzle text');
+    const clues = new Map();
+    rows.forEach((row, r) => row.forEach((t, c) => { if (/^\d+$/.test(t)) clues.set(r * C + c, Number(t)); }));
+    return new Puzzle(R, C, clues);
+  }
   without(cell) { const m = new Map(this.clues); m.delete(cell); return new Puzzle(this.rows, this.cols, m, this.geo); }
   initialState() { const st = new Uint8Array(this.n); for (const i of this.clues.keys()) st[i] = WH; return st; }
 
@@ -471,12 +480,12 @@ function profile(p) {
   return { values: vals, big: vals.filter(v => v >= 4).length, ones: vals.filter(v => v === 1).length,
            small: vals.filter(v => v === 2 || v === 3).length, edge };
 }
-const exactOk = (p, ref) => p.solutions(2, { prefer: ref }).length === 1;
+const exactOk = (p, ref) => p.isUnique(ref);
 const acceptable = (p, maxDepth, ref) => maxDepth == null ? exactOk(p, ref) : p.solves(maxDepth);
 
-function attempt(S, rng) {
+function attempt(S, rng, canal) {
   const rows = S.rows, cols = S.cols, n = rows * cols;
-  const sol = randomCanal(rows, cols, rng, S.fill, S.loopProb, S.snake);
+  const sol = canal(rows, cols, rng, S.fill, S.loopProb, S.snake);
   const white = []; for (let i = 0; i < n; i++) if (sol[i] === WH) white.push(i);
   if (white.length < 2) return null;
   const clues = new Map(); for (const i of white) clues.set(i, runTotal(rows, cols, sol, i));
@@ -497,7 +506,8 @@ function attempt(S, rng) {
 }
 
 // Incremental generator: step() runs ONE attempt (so a worker or a timer loop can report progress / be stopped).
-function makeGenerator(settings) {
+function makeGenerator(settings, deps) {          // deps.randomCanal: test hook to inject canals
+  const canal = (deps && deps.randomCanal) || randomCanal;
   const S = Object.assign({ maxDepth: 1, minDepth: 0, interestBias: 0, fill: [0.38, 0.52], avoidSaturated: false,
                             minOpen: 0, loopProb: 0.15, snake: 0.6, maxAttempts: 100 }, settings);
   if (S.maxDepth != null && S.minDepth > S.maxDepth) throw new Error('min depth is larger than max depth');
@@ -510,7 +520,7 @@ function makeGenerator(settings) {
     step() {
       if (k >= S.maxAttempts) return { status: 'giveup', attempts: k };
       k++;
-      const r = attempt(S, rng);
+      const r = attempt(S, rng, canal);
       if (!r) return { status: 'retry', attempt: k };
       const p = r.puzzle, g = r.grade;
       const ys = [].concat(...g.yields);
@@ -522,6 +532,16 @@ function makeGenerator(settings) {
         profile: profile(p), openShare: openShare(p), saturated: saturatedClues(p).length };
     },
   };
+}
+
+// Convenience for tests and the CLI: run attempts until a puzzle is found.
+function generate(settings, deps) {
+  const g = makeGenerator(settings, deps);
+  for (;;) {
+    const r = g.step();
+    if (r.status === 'ok') return r;
+    if (r.status === 'giveup') throw new Error(`no puzzle met the settings in ${r.attempts} attempts`);
+  }
 }
 
 // ---------- properties: [key] sections appended under the board (format: see NOTES.md) ----------
@@ -545,7 +565,8 @@ function propertySections(r, opts) {
 }
 const withProperties = (r, opts) => r.text + '\n\n' + propertySections(r, opts);
 
-return { PyRandom, sha256, puzzleName, Puzzle, makeGenerator, randomCanal, runTotal, propertySections, withProperties, ENGINE_VERSION, WORDS, UNK, SH, WH };
+return { PyRandom, sha256, puzzleName, Puzzle, makeGenerator, generate, randomCanal, runTotal, clueInterest, saturatedClues, openShare, profile,
+         propertySections, withProperties, ENGINE_VERSION, WORDS, UNK, SH, WH };
 })();
 if (typeof module !== 'undefined') module.exports = CV;
 </script>
