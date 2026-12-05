@@ -105,7 +105,11 @@ function sha256(msg) {
 }
 
 // ---------- puzzle names (same as canalview/naming.py) ----------
+// ENGINE_VERSION: bump it whenever the generator would produce a different puzzle for the same seed and settings
+// (random draws, clue order, acceptance rules). It is written into the [source] property so old puzzles stay traceable.
+const ENGINE_VERSION = 1;
 const NAME_VERSION = 1;
+const fmtNum = v => String(Number(Number(v).toPrecision(6)));      // 0.70 -> "0.7", same as Python's format(v, '.6g') in practice
 const WORDS = `acorn amber anchor apple arrow aspen atlas aurora badger bamboo banjo barley basil beacon berry birch
 bison bluff bottle bramble breeze bridge bronze brook buckle butter cactus candle canoe canyon carbon
 castle cedar cherry chime cider cinder clover cobalt comet copper coral cotton cradle crane creek
@@ -127,7 +131,7 @@ glider gravel harvest jelly sprout locket lullaby marmot mosaic napkin nutmeg pa
 pillow pixel`.split(/\s+/);
 
 function puzzleName(rows, cols, s) {
-  const F = v => v == null ? '-' : String(Number(Number(v).toPrecision(6)));
+  const F = v => v == null ? '-' : fmtNum(v);
   const I = v => v == null ? '-' : String(v);
   const B = v => v ? '1' : '0';
   const e = {
@@ -439,7 +443,7 @@ function makeGenerator(settings) {
       if (!r) return { status: 'retry', attempt: k };
       const p = r.puzzle, g = r.grade;
       const ys = [].concat(...g.yields);
-      return { status: 'ok', attempts: k, seed, name,
+      return { status: 'ok', attempts: k, seed, name, settings: S,
         rows: S.rows, cols: S.cols, text: p.render(), solutionText: p.render(r.sol),
         clues: [...p.clues.entries()], solution: Array.from(r.sol),
         grade: { solved: g.solved, depth: g.depth, probeSteps: g.steps.length,
@@ -449,6 +453,27 @@ function makeGenerator(settings) {
   };
 }
 
-return { PyRandom, sha256, puzzleName, Puzzle, makeGenerator, randomCanal, runTotal, WORDS, UNK, SH, WH };
+// ---------- properties: [key] sections appended under the board (format: see NOTES.md) ----------
+// r = a finished step() result. [name] is always written; [description] is left out (the generator has no human text).
+function propertySections(r, opts) {
+  opts = Object.assign({ source: true, params: true, report: true }, opts);
+  const S = r.settings, p = r.profile, sections = [['name', r.name]];
+  if (opts.source) sections.push(['source', `generator: canal-view ${ENGINE_VERSION}`]);
+  if (opts.params) sections.push(['spoiler:generator-params', [        // same keys as the CLI flags, so the settings can be reloaded
+    `rows: ${S.rows}`, `cols: ${S.cols}`, `seed: ${r.seed}`, `max_depth: ${S.maxDepth == null ? 'any' : S.maxDepth}`,
+    `min_depth: ${S.minDepth}`, `interest_bias: ${fmtNum(S.interestBias)}`, `fill_min: ${fmtNum(S.fill[0])}`,
+    `fill_max: ${fmtNum(S.fill[1])}`, `avoid_saturated: ${S.avoidSaturated ? 'true' : 'false'}`, `min_open: ${fmtNum(S.minOpen)}`,
+    `loops: ${fmtNum(S.loopProb)}`, `snake: ${fmtNum(S.snake)}`].join('\n')]);
+  if (opts.report) sections.push(['spoiler:generator-report', [
+    `clues: ${r.clues.length} of ${r.rows * r.cols}`,
+    `guess depth: ${r.grade.solved ? r.grade.depth : r.grade.depth + '+ (logic alone does not finish)'}`,
+    `clue values: ${p.values.join(' ')}`, `big clues (4 or more): ${p.big}`, `ones: ${p.ones}`, `twos and threes: ${p.small}`,
+    `clues on the edge: ${p.edge}`, `giveaway clues: ${r.saturated}`,
+    `open after plain deduction: ${Math.round(r.openShare * 100)}%`, `attempts: ${r.attempts}`].join('\n')]);
+  return sections.map(([k, t]) => `[${k}]\n${t}`).join('\n\n');
+}
+const withProperties = (r, opts) => r.text + '\n\n' + propertySections(r, opts);
+
+return { PyRandom, sha256, puzzleName, Puzzle, makeGenerator, randomCanal, runTotal, propertySections, withProperties, ENGINE_VERSION, WORDS, UNK, SH, WH };
 })();
 if (typeof module !== 'undefined') module.exports = CV;

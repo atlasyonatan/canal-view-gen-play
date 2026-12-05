@@ -20,7 +20,10 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('a finished puzzle appears',await until(()=>!$('#res').hidden));
   const py=require('child_process').execSync('python3 canal_view.py generate --rows 10 --cols 10 --seed 208 --max-depth 1 --min-depth 1 --interest-bias 0.7 --fill-min 0.5 --fill-max 0.6 --avoid-saturated --min-open 0.7 2>/dev/null',{cwd:require('path').join(__dirname,'..','python')}).toString().replace(/\s+$/,'');
   ok('same name as the Python CLI',$('#name').textContent==='10x10-glacier-cypress-banjo');
-  ok('same puzzle text as the Python CLI',$('#txt').value===py);
+  ok('same board as the Python CLI',$('#txt').value.startsWith(py+'\n\n[name]\n'));
+  const T=()=>$('#txt').value,has=x=>T().includes(x);
+  ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 1')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
+  ok('all three option boxes start checked',$('#osrc').checked&&$('#opar').checked&&$('#orep').checked);
   ok('board has 100 cells and 17 clue circles',d.querySelectorAll('#board .c').length==100&&d.querySelectorAll('#board .clue').length==17);
   ok('solution is hidden by default',d.querySelectorAll('#board .sh').length==0&&$('#sol').textContent=='Show solution');
   $('#sol').click();const nsh=d.querySelectorAll('#board .sh').length;
@@ -29,7 +32,13 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('buttons are back to idle',!$('#go').disabled&&$('#stop').disabled);
   ok('meta line shows the settings',/seed 208/.test($('#meta').textContent)&&/open ≥ 70%/.test($('#meta').textContent));
   ok('stats show clue count and giveaway clues 0',/17 clues of 100/.test($('#stats').textContent)&&/giveaway clues 0/.test($('#stats').textContent));
-  $('#copy').click();await sleep(20);ok('Copy puzzle copies the plain board text',copied.length==1&&copied[0]===py);
+  $('#copy').click();await sleep(20);ok('Copy puzzle copies exactly the text shown (board plus sections)',copied.length==1&&copied[0]===T()&&copied[0].startsWith(py));
+  const tog=(id,v)=>{$('#'+id).checked=v;$('#'+id).dispatchEvent(new w.Event('change'))};
+  tog('opar',false);ok('unchecking settings removes that section at once, keeps the others',!has('generator-params')&&has('generator-report')&&has('[source]')&&has('[name]'));
+  tog('osrc',false);tog('orep',false);ok('with all options off only the name is added',T()===py+'\n\n[name]\n10x10-glacier-cypress-banjo');
+  $('#copy').click();await sleep(20);ok('Copy follows the options',copied.length==2&&copied[1]===T());
+  ok('the options are remembered in localStorage',(l=>l&&l.osrc===false&&l.opar===false&&l.orep===false)(JSON.parse(w.localStorage.getItem('cvg'))));
+  tog('osrc',true);tog('opar',true);tog('orep',true);ok('re-checking restores everything',has('[source]')&&has('generator-params')&&has('generator-report'));
   // next seed
   $('#next').click();ok('Next seed uses seed+1',$('#seed').value=='209');
   ok('...and generates another puzzle',await until(()=>!$('#go').disabled)&&$('#name').textContent!=='10x10-glacier-cypress-banjo'&&/seed 209/.test($('#meta').textContent));
