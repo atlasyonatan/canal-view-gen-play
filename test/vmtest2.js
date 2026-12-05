@@ -17,7 +17,7 @@ const run=c=>vm.runInContext(c,ctx); const ok=(n,c)=>console.log((c?'PASS':'FAIL
 const yes=()=>run("document.querySelector('#cfOk').onclick()");
 
 // 1. restore the user's real 12x12 log by replay
-const FIX=[process.env.FIXTURE_12X12].filter(Boolean).find(p=>fs.existsSync(p));
+const FIX=[process.env.FIXTURE_12X12,path.join(__dirname,'fixtures','log-12x12-long-session.json')].filter(Boolean).find(p=>fs.existsSync(p));
 const o=FIX?JSON.parse(fs.readFileSync(FIX,'utf8')):null;   // optional fixture: the 12x12 log from the user's first long session
 if(!o)console.log('SKIP  checks that need the 12x12 fixture log (not found; they are optional)');
 if(o){
