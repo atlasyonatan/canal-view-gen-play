@@ -7,7 +7,9 @@ A generator of Canal View puzzles and a notebook to solve them. Both are single 
 **Canal View rules.** Shade empty cells so that the shaded cells form one orthogonally connected group, no clue cell is shaded, no 2x2 block is fully shaded, and each clue's number equals the total length of the shaded runs leaving it in the four directions (a run stops at an unshaded cell, another clue or the edge). A `?` clue is an unshaded cell with a hidden number.
 
 ## Use it
-Build the two standalone pages once with `npm run build` (needs Node; they land in `build/`). Open `build/canal_view_generator.html` to generate a puzzle (same seed + settings = same puzzle and same name) and press *Play*, which opens it in `build/canal_view_notebook.html` (keep the two files in the same folder). You can also copy the puzzle and use *Import board* in the notebook. Copy the two files anywhere to use them without the repo.
+**Online:** <https://atlasyonatan.github.io/canal-view-gen-play/> (GitHub Pages; CI publishes it from `main` after the tests pass, so the hosted pages are always the tested ones).
+
+**Locally:** Build the two standalone pages once with `npm run build` (needs Node; they land in `build/`). Open `build/canal_view_generator.html` to generate a puzzle (same seed + settings = same puzzle and same name) and press *Play*, which opens it in `build/canal_view_notebook.html` (keep the two files in the same folder). You can also copy the puzzle and use *Import board* in the notebook. Copy the two files anywhere to use them without the repo.
 
 The generator also runs from the command line: `node cli/cv.js generate --rows 10 --cols 10 --seed 208 --max-depth 1 --min-depth 1 --interest-bias 0.7 --fill-min 0.5 --fill-max 0.6 --avoid-saturated --min-open 0.7 > puzzle.txt` (the puzzle goes to stdout, meta info to stderr).
 
