@@ -235,6 +235,14 @@ async function copy(t){try{await navigator.clipboard.writeText(t);return true}ca
 function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([logJSON()],{type:'application/json'}));
   a.download='canal-view-log-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';a.click();URL.revokeObjectURL(a.href)}
 function openImport(t){$('#src').value=t||'';$('#impMsg').textContent='';$('#imp').showModal()}
+// A link from the generator: canal_view_notebook.html#puzzle=<URL-encoded puzzle text> opens Import prefilled (the player still presses Load).
+function fromHash(){
+  if(typeof location!='object'||!location||!location.hash)return;      // no location in stub DOMs
+  const m=/^#puzzle=([\s\S]*)$/.exec(location.hash);if(!m)return;
+  let t='';try{t=decodeURIComponent(m[1])}catch{}
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{try{location.hash=''}catch{}}   // a reload must not reopen the dialog
+  try{openImport(t)}catch{}                                              // the box is filled before showModal, which throws if the dialog is already open
+  if(!t.trim())$('#impMsg').textContent='The link did not contain a readable puzzle.'}
 const g=$('#grid'),TOUCH=typeof matchMedia=='function'&&matchMedia('(pointer:coarse)').matches,DT=200;
 let lastTouch=0,down=null,pend=null;
 // Touch: a tap waits up to DT ms for a second touch on the same cell. No second touch: shaded.
@@ -319,4 +327,5 @@ setInterval(()=>{const s=Math.floor(elapsed()/1000);$('#timer').textContent=Math
 try{const p=JSON.parse(localStorage.getItem('cvn-pal')||'null');if(p)applyPal(p)}catch{}
 try{const sv=JSON.parse(localStorage.getItem('cvn')||'null');if(sv)restore({puzzle:sv.text,events:sv.ev});else load(SAMPLES["11×11 with ? clues"])}
 catch{load(SAMPLES["11×11 with ? clues"])}
+addEventListener('hashchange',fromHash);fromHash();
 </script></body></html>
