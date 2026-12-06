@@ -24,7 +24,7 @@ The generator also runs from the command line: `node cli/cv.js generate --rows 1
 | `NOTES.md` | project notes: design decisions, what the author found fun, open ideas |
 
 ## Credits
-`test/fixtures/hempuli-12x12.txt` is a 12x12 puzzle by Hempuli, and `test/fixtures/log-12x12-long-session.json` is a solving log played on it. They are included only as test fixtures (the solver is calibrated against this puzzle) and remain Hempuli's work: this repository's license does not cover them.
+`test/fixtures/hempuli-12x12.txt` is a 12x12 puzzle by Hempuli, and `test/fixtures/log-12x12-long-session.json` is a solving log played on it. They are included only as test fixtures (the solver is calibrated against this puzzle). The puzzle itself remains Hempuli's work: this repository's license does not cover it. The puzzle source: https://www.hempuli.com/blog/index.php?rule=id&ruleid=516
 
 ## Status
 Hobby project, work in progress. See `NOTES.md`.
