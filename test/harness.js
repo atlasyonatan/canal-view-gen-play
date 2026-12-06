@@ -2,8 +2,8 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 module.exports = function (opts) {
   opts = opts || {};                  // optional: { location, history } for the page's link handling; absent = like the old stub (no location)
-  const PAGE = [process.env.NOTEBOOK, process.argv[2], path.join(__dirname, '..', 'dist', 'canal_view_notebook.html')].filter(Boolean).find(p => fs.existsSync(p));
-  if (!PAGE) { console.log('Notebook page not found. Usage: node test/<test>.js [path/to/canal_view_notebook.html]'); process.exit(1); }
+  const PAGE = [process.env.NOTEBOOK, process.argv[2], path.join(__dirname, '..', 'build', 'canal_view_notebook.html')].filter(Boolean).find(p => fs.existsSync(p));
+  if (!PAGE) { console.log('Notebook page not found (run `npm run build` first). Usage: node test/<test>.js [path/to/canal_view_notebook.html]'); process.exit(1); }
   const js = fs.readFileSync(PAGE, 'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
   const handlers = {}, winHandlers = {}, shown = {}; let now = 1e12;
   const stub = new Proxy(function () {}, { get: (t, k) => k === 'style' ? { setProperty() {}, removeProperty() {} } : k === 'classList' ? { toggle() {} } : k === 'dataset' ? {} : stub, apply: () => stub, set: () => true });

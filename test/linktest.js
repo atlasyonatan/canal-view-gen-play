@@ -9,7 +9,7 @@ const TXT = BOARD + '\n\n[name]\n5x5-test-name-here\n\n[description]\n100% fun +
 const link = t => '#puzzle=' + encodeURIComponent(t);
 
 function boot(hash) {                                   // a fresh notebook page opened at ...#hash
-  const loc = { hash: hash, pathname: '/dist/canal_view_notebook.html', search: '?x=1' };
+  const loc = { hash: hash, pathname: '/build/canal_view_notebook.html', search: '?x=1' };
   const hist = { calls: [], fail: false, replaceState(a, b, url) { if (this.fail) throw new Error('SecurityError'); this.calls.push([a, b, url]); loc.hash = ''; } };
   const h = make({ location: loc, history: hist });
   return { h, loc, hist, box: () => h.els['#src'].value, msg: () => h.els['#impMsg'].textContent, shown: () => h.shown['#imp'] || 0, run: h.run };
@@ -22,7 +22,7 @@ function boot(hash) {                                   // a fresh notebook page
   ok('the box holds the puzzle text exactly (%, +, &, #, ?, =, quotes, unicode, newlines all survive)', b.box() === TXT);
   ok('no error message', b.msg() === '');
   ok('nothing is loaded until the player presses Load: the sample board is still there', b.run('P.rows') === 11 && b.run('ev.length') === 1);
-  ok('the fragment is cleared from the address (path and query kept), so a reload does not reopen the dialog', J(b.hist.calls) === J([[null, '', '/dist/canal_view_notebook.html?x=1']]) && b.loc.hash === '');
+  ok('the fragment is cleared from the address (path and query kept), so a reload does not reopen the dialog', J(b.hist.calls) === J([[null, '', '/build/canal_view_notebook.html?x=1']]) && b.loc.hash === '');
   b.h.els['#bLoad'].onclick();
   ok('Load loads the board with its properties', b.run('P.rows') === 5 && b.run('P.cols') === 5 && b.run('text') === TXT.trim());
   ok('the properties come through: name, description, spoiler section', J(b.run('P.props.map(p=>[p.key,p.spoiler])')) === J([['name', false], ['description', false], ['generator-params', true]]) && b.run('P.props[0].text') === '5x5-test-name-here');

@@ -7,7 +7,7 @@ A generator of Canal View puzzles and a notebook to solve them. Both are single 
 **Canal View rules.** Shade empty cells so that the shaded cells form one orthogonally connected group, no clue cell is shaded, no 2x2 block is fully shaded, and each clue's number equals the total length of the shaded runs leaving it in the four directions (a run stops at an unshaded cell, another clue or the edge). A `?` clue is an unshaded cell with a hidden number.
 
 ## Use it
-Open `dist/canal_view_generator.html` to generate a puzzle (same seed + settings = same puzzle and same name), copy it, then open `dist/canal_view_notebook.html` and use *Import board* to solve it.
+Build the two standalone pages once with `npm run build` (needs Node; they land in `build/`). Open `build/canal_view_generator.html` to generate a puzzle (same seed + settings = same puzzle and same name) and press *Play*, which opens it in `build/canal_view_notebook.html` (keep the two files in the same folder). You can also copy the puzzle and use *Import board* in the notebook. Copy the two files anywhere to use them without the repo.
 
 The generator also runs from the command line: `node cli/cv.js generate --rows 10 --cols 10 --seed 208 --max-depth 1 --min-depth 1 --interest-bias 0.7 --fill-min 0.5 --fill-max 0.6 --avoid-saturated --min-open 0.7 > puzzle.txt` (the puzzle goes to stdout, meta info to stderr).
 
@@ -16,8 +16,8 @@ The generator also runs from the command line: `node cli/cv.js generate --rows 1
 |---|---|
 | `src/` | sources: `engine.js` (generator and solver), `notebook.html`, `generator.template.html` |
 | `cli/` | `cv.js`: command line generator, `node cli/cv.js generate --help` |
-| `dist/` | the built standalone pages (committed, so the files can be used as they are) |
-| `tools/build.js` | builds `dist/` from `src/` (`npm run build`) |
+| `build/` | the built standalone pages; gitignored, made by `npm run build` (the tests run on them) |
+| `tools/build.js` | builds `build/` from `src/` (`npm run build`) |
 | `test/` | node tests; `npm install` once for jsdom, then `npm test` |
 | `docs/` | dropped features |
 | `NOTES.md` | project notes: design decisions, what the author found fun, open ideas |

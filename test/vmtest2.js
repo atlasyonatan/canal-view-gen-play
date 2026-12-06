@@ -1,6 +1,6 @@
 const vm=require('vm'),fs=require('fs'),path=require('path');
-const PAGE=[process.env.NOTEBOOK,process.argv[2],path.join(__dirname,'..','dist','canal_view_notebook.html')].filter(Boolean).find(p=>fs.existsSync(p));
-if(!PAGE){console.log('Notebook page not found. Usage: node test/vmtest2.js [path/to/canal_view_notebook.html]');process.exit(1)}
+const PAGE=[process.env.NOTEBOOK,process.argv[2],path.join(__dirname,'..','build','canal_view_notebook.html')].filter(Boolean).find(p=>fs.existsSync(p));
+if(!PAGE){console.log('Notebook page not found (run `npm run build` first). Usage: node test/vmtest2.js [path/to/canal_view_notebook.html]');process.exit(1)}
 const html=fs.readFileSync(PAGE,'utf8');
 const js=html.match(/<script>([\s\S]*)<\/script>/)[1];
 const handlers={};

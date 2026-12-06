@@ -1,5 +1,6 @@
 const {JSDOM}=require('jsdom'),fs=require('fs');
-const PAGE=process.argv[2]||require('path').join(__dirname,'..','dist','canal_view_generator.html');
+const PAGE=process.argv[2]||require('path').join(__dirname,'..','build','canal_view_generator.html');
+if(!fs.existsSync(PAGE)){console.log('Generator page not found (run `npm run build` first). Usage: node test/uitest.js [path/to/canal_view_generator.html]');process.exit(1)}
 const html=fs.readFileSync(PAGE,'utf8');
 let fails=0;const ok=(n,c)=>{if(!c)fails++;console.log((c?'PASS':'FAIL')+'  '+n)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

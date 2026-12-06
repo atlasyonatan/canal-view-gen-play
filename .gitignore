@@ -1,4 +1,6 @@
 node_modules/
+# built pages: made by `npm run build` (tests run on them, CI publishes them)
+build/
 .DS_Store
 # personal solving logs stay out of the repo (test fixtures with dummy notes are the exception)
 canal-view-log-*.json
