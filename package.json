@@ -8,8 +8,9 @@
     "build": "node tools/build.js",
     "test:notebook": "node test/vmtest2.js && node test/vmtest3.js && node test/vmtest4.js",
     "test:engine": "node test/enginetest.js && node test/goldentest.js && node test/propstest.js",
+    "test:cli": "node test/clitest.js",
     "test:pages": "node test/uitest.js",
-    "test": "npm run build && npm run test:notebook && npm run test:engine && npm run test:pages"
+    "test": "npm run build && npm run test:notebook && npm run test:engine && npm run test:cli && npm run test:pages"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"

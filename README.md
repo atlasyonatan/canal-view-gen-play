@@ -9,10 +9,13 @@ A generator of Canal View puzzles and a notebook to solve them. Both are single 
 ## Use it
 Open `dist/canal_view_generator.html` to generate a puzzle (same seed + settings = same puzzle and same name), copy it, then open `dist/canal_view_notebook.html` and use *Import board* to solve it.
 
+The generator also runs from the command line: `node cli/cv.js generate --rows 10 --cols 10 --seed 208 --max-depth 1 --min-depth 1 --interest-bias 0.7 --fill-min 0.5 --fill-max 0.6 --avoid-saturated --min-open 0.7 > puzzle.txt` (the puzzle goes to stdout, meta info to stderr).
+
 ## Layout
 | Path | What |
 |---|---|
 | `src/` | sources: `engine.js` (generator and solver), `notebook.html`, `generator.template.html` |
+| `cli/` | `cv.js`: command line generator, `node cli/cv.js generate --help` |
 | `dist/` | the built standalone pages (committed, so the files can be used as they are) |
 | `tools/build.js` | builds `dist/` from `src/` (`npm run build`) |
 | `test/` | node tests; `npm install` once for jsdom, then `npm test` |
