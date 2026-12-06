@@ -10,7 +10,8 @@
     "test:engine": "node test/enginetest.js && node test/goldentest.js && node test/propstest.js",
     "test:cli": "node test/clitest.js",
     "test:pages": "node test/uitest.js",
-    "test": "npm run build && npm run test:notebook && npm run test:engine && npm run test:cli && npm run test:pages"
+    "test:site": "node test/sitetest.js",
+    "test": "npm run build && npm run test:notebook && npm run test:engine && npm run test:cli && npm run test:pages && npm run test:site"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"

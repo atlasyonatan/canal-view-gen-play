@@ -16,11 +16,15 @@ The generator also runs from the command line: `node cli/cv.js generate --rows 1
 |---|---|
 | `src/` | sources: `engine.js` (generator and solver), `notebook.html`, `generator.template.html` |
 | `cli/` | `cv.js`: command line generator, `node cli/cv.js generate --help` |
-| `build/` | the built standalone pages; gitignored, made by `npm run build` (the tests run on them) |
+| `.github/workflows/` | `pages.yml`: tests, then publishes `build/` to GitHub Pages |
+| `build/` | the built site: the two standalone pages plus `index.html`; gitignored, made by `npm run build` (the tests run on them, CI publishes it) |
 | `tools/build.js` | builds `build/` from `src/` (`npm run build`) |
 | `test/` | node tests; `npm install` once for jsdom, then `npm test` |
 | `docs/` | dropped features |
 | `NOTES.md` | project notes: design decisions, what the author found fun, open ideas |
+
+## Credits
+`test/fixtures/hempuli-12x12.txt` is a 12x12 puzzle by Hempuli, and `test/fixtures/log-12x12-long-session.json` is a solving log played on it. They are included only as test fixtures (the solver is calibrated against this puzzle) and remain Hempuli's work: this repository's license does not cover them.
 
 ## Status
 Hobby project, work in progress. See `NOTES.md`.

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canal View</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2330;--mute:#667284;--line:#cdd4de;--p0:#1f5fd0;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{font-size:17px;margin:0}
+p{margin:0;color:var(--mute)}
+a.card{display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;color:var(--ink);text-decoration:none}
+a.card:hover{border-color:var(--ink)}
+a.card:focus-visible{outline:2px solid var(--p0);outline-offset:2px}
+a.card b{font-size:16px}
+a.card span{color:var(--mute)}
+</style></head><body><main>
+<h1>Canal View</h1>
+<p>A generator of Canal View puzzles and a notebook to solve them. Both pages work offline once opened.</p>
+<a class="card" href="canal_view_generator.html"><b>Generator</b><span>Make a puzzle, then press Play to solve it in the notebook.</span></a>
+<a class="card" href="canal_view_notebook.html"><b>Notebook</b><span>Solve a puzzle: import a board, or open one from the generator.</span></a>
+</main></body></html>
