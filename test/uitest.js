@@ -14,6 +14,8 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('no Worker in this environment: the timer fallback is what gets tested',typeof w.Worker==='undefined');
   ok('default preset is the 10×10 recipe',$('#preset').value.startsWith('10×10')&&$('#rows').value=='10'&&$('#open').value=='70'&&$('#sat').checked&&$('#mind').value=='1');
   ok('result box is hidden before generating',$('#res').hidden===true);
+  ok('the Play link lives in the result box, so it is hidden too',$('#play')&&$('#play').closest('#res')===$('#res'));
+  const FRAG=()=>{const h=$('#play').getAttribute('href'),i=h.indexOf('#puzzle=');return i<0?null:decodeURIComponent(h.slice(i+8))};
   // seed 208 reproduces the CLI puzzle
   $('#seed').value='208';$('#go').click();
   ok('buttons switch to running state',$('#go').disabled&&!$('#stop').disabled);
@@ -23,6 +25,9 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('same board as the recorded reference puzzle (golden)',$('#txt').value.startsWith(py+'\n\n[name]\n'));
   const T=()=>$('#txt').value,has=x=>T().includes(x);
   ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 1')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
+  ok('Play link: a relative link to the notebook next to this page, same tab',/^canal_view_notebook\.html#puzzle=/.test($('#play').getAttribute('href'))&&!$('#play').hasAttribute('target')&&$('#play').textContent==='Play');
+  ok('Play link carries exactly the text shown (board plus all sections)',FRAG()===T()&&FRAG().startsWith(py+'\n\n[name]\n')&&FRAG().includes('[spoiler:generator-params]'));
+  ok('the fragment is plain URL-encoded text (no raw newlines or spaces in the href)',!/[\s]/.test($('#play').getAttribute('href')));
   ok('all three option boxes start checked',$('#osrc').checked&&$('#opar').checked&&$('#orep').checked);
   ok('board has 100 cells and 17 clue circles',d.querySelectorAll('#board .c').length==100&&d.querySelectorAll('#board .clue').length==17);
   ok('solution is hidden by default',d.querySelectorAll('#board .sh').length==0&&$('#sol').textContent=='Show solution');
@@ -35,13 +40,16 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   $('#copy').click();await sleep(20);ok('Copy puzzle copies exactly the text shown (board plus sections)',copied.length==1&&copied[0]===T()&&copied[0].startsWith(py));
   const tog=(id,v)=>{$('#'+id).checked=v;$('#'+id).dispatchEvent(new w.Event('change'))};
   tog('opar',false);ok('unchecking settings removes that section at once, keeps the others',!has('generator-params')&&has('generator-report')&&has('[source]')&&has('[name]'));
+  ok('...and the Play link follows at once',FRAG()===T()&&!FRAG().includes('generator-params'));
   tog('osrc',false);tog('orep',false);ok('with all options off only the name is added',T()===py+'\n\n[name]\n10x10-glacier-cypress-banjo');
+  ok('...the Play link carries just that',FRAG()===T());
   $('#copy').click();await sleep(20);ok('Copy follows the options',copied.length==2&&copied[1]===T());
   ok('the options are remembered in localStorage',(l=>l&&l.osrc===false&&l.opar===false&&l.orep===false)(JSON.parse(w.localStorage.getItem('cvg'))));
-  tog('osrc',true);tog('opar',true);tog('orep',true);ok('re-checking restores everything',has('[source]')&&has('generator-params')&&has('generator-report'));
+  tog('osrc',true);tog('opar',true);tog('orep',true);ok('re-checking restores everything',has('[source]')&&has('generator-params')&&has('generator-report')&&FRAG()===T());
   // next seed
   $('#next').click();ok('Next seed uses seed+1',$('#seed').value=='209');
   ok('...and generates another puzzle',await until(()=>!$('#go').disabled)&&$('#name').textContent!=='10x10-glacier-cypress-banjo'&&/seed 209/.test($('#meta').textContent));
+  ok('a new puzzle gets a new Play link (seed 209, its own name)',FRAG()===T()&&FRAG().includes('seed: 209')&&FRAG().includes('[name]\n'+$('#name').textContent)&&!FRAG().includes('glacier-cypress-banjo'));
   // empty seed = random: reports the seed it used
   $('#seed').value='';$('#go').click();await until(()=>!$('#go').disabled);
   ok('empty seed draws a random one and reports it',/seed \d+/.test($('#meta').textContent)&&$('#seed').value==='');

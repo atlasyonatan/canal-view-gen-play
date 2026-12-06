@@ -20,7 +20,9 @@ input[type=range]{width:100%}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer;font-size:15px}
 button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
 button.go{background:var(--ink);color:var(--panel);font-weight:600}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--p0);outline-offset:2px}
+a.btn{display:inline-block;text-decoration:none;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;font-size:15px}
+a.btn:hover{border-color:var(--ink)}
+a.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--p0);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .opts{margin-top:10px;gap:6px 14px}.opts>.mute{flex-basis:100%}.opts .chk{font-size:13px}.opts .chk input{width:18px;height:18px}
 #status{color:var(--mute);min-height:1.4em}#status.err{color:var(--bad)}
@@ -62,10 +64,10 @@ textarea{width:100%;height:150px;margin-top:6px;font:12px/1.3 ui-monospace,Conso
     <label class="chk"><input id="osrc" type="checkbox" checked> source</label>
     <label class="chk"><input id="opar" type="checkbox" checked> settings (spoiler)</label>
     <label class="chk"><input id="orep" type="checkbox" checked> report (spoiler)</label></div>
-  <div class="row" style="margin-top:10px"><button id="copy">Copy puzzle</button><button id="sol">Show solution</button><button id="next">Next seed</button></div>
+  <div class="row" style="margin-top:10px"><a id="play" class="btn" href="canal_view_notebook.html">Play</a><button id="copy">Copy puzzle</button><button id="sol">Show solution</button><button id="next">Next seed</button></div>
   <details id="det"><summary>Puzzle text</summary><textarea id="txt" readonly></textarea></details>
 </div>
-<small>The same seed and settings always give the same puzzle and name. Paste the copied puzzle into the notebook with Import board: it shows the name and an Info button for the extra sections, and keeps the spoiler ones behind a second tap.</small>
+<small>The same seed and settings always give the same puzzle and name. Play opens the puzzle in the notebook (canal_view_notebook.html must sit next to this page); or paste the copied puzzle there with Import board. The notebook shows the name and an Info button for the extra sections, and keeps the spoiler ones behind a second tap.</small>
 </main>
 
 <script id="engine">
@@ -143,7 +145,9 @@ $('#stop').onclick=()=>stop('Stopped.');
 $('#next').onclick=()=>{if(!last)return;$('#seed').value=String(last.seed+1);save();start()};
 
 const fullText=()=>CV.withProperties(last,{source:$('#osrc').checked,params:$('#opar').checked,report:$('#orep').checked});
-for(const k of OPTS)$('#'+k).addEventListener('change',()=>{if(last)$('#txt').value=fullText();save()});
+// The text box and the Play link always carry the same text: the link opens canal_view_notebook.html (next to this page) with Import prefilled.
+function setText(){const t=fullText();$('#txt').value=t;$('#play').setAttribute('href','canal_view_notebook.html#puzzle='+encodeURIComponent(t))}
+for(const k of OPTS)$('#'+k).addEventListener('change',()=>{if(last)setText();save()});
 function drawBoard(){
   const r=last,clue=new Map(r.clues),W=Math.min(innerWidth,560)-72,s=Math.max(16,Math.min(44,Math.floor(W/r.cols)));
   const b=$('#board');b.style.setProperty('--s',s+'px');b.style.gridTemplateColumns=`repeat(${r.cols},${s}px)`;
@@ -156,7 +160,7 @@ function show(r,secs){
   const p=r.profile;
   $('#stats').innerHTML=`<div>${r.clues.length} clues of ${r.rows*r.cols} · guess depth ${r.grade.depth}${r.grade.solved?'':' (beyond graded depth)'} · ${r.attempts} attempt${r.attempts==1?'':'s'} · ${secs.toFixed(1)} s</div>`+
     `<div class="mute">big (≥4) ${p.big} · ones ${p.ones} · 2s/3s ${p.small} · on edge ${p.edge} · giveaway clues ${r.saturated} · open after plain deduction ${Math.round(r.openShare*100)}%</div>`;
-  $('#txt').value=fullText();drawBoard();status('Done. Copy the puzzle and paste it into the notebook.');
+  setText();drawBoard();status('Done. Press Play to open it in the notebook, or copy the puzzle.');
   if($('#res').scrollIntoView)$('#res').scrollIntoView({block:'start',behavior:'smooth'});
 }
 $('#sol').onclick=()=>{if(!last)return;showSol=!showSol;drawBoard()};
