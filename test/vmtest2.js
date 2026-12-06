@@ -13,7 +13,7 @@ const ctx={document:{querySelector:el,addEventListener(){},createElement:()=>stu
  innerWidth:1400,innerHeight:900,addEventListener(){},setInterval(){},setTimeout(){},clearTimeout(){},Option:function(){},
  navigator:{},confirm:()=>true,prompt:()=>null,alert(){},console,Date:class extends Date{static now(){return now}}};
 vm.createContext(ctx); vm.runInContext(js,ctx);
-const run=c=>vm.runInContext(c,ctx); const ok=(n,c)=>console.log((c?'PASS':'FAIL')+'  '+n);
+const run=c=>vm.runInContext(c,ctx); const ok=(n,c)=>{if(!c)process.exitCode=1;console.log((c?'PASS':'FAIL')+'  '+n)};
 const yes=()=>run("document.querySelector('#cfOk').onclick()");
 
 // 1. restore the user's real 12x12 log by replay

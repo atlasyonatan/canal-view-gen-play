@@ -38,7 +38,7 @@ Implementation details (notebook, `parse` in `src/notebook.html`): a header is a
 - Never add features the user has not explicitly approved. Propose, wait. (Park, Test-the-opposite, certainty counter were rejected/removed.)
 - Do not verify the user's solutions for correctness (they asked not to), unless they claim a puzzle fault. Do not analyse an unsolved puzzle before they solve it (no spoilers).
 - **The notebook stays a SIMPLE solving UI** (gain insight, not features): no extra buttons or panels unless the user asks. Anything analytical goes into the log, not the screen.
-- Keep solutions private until solved. Run `npm test` after changes (about 25 s); no need to repeat it without code changes.
+- Keep solutions private until solved. Run `npm test` after changes (about 25 s); no need to repeat it without code changes. Every suite exits non-zero when a check fails, so `npm test` stops at the first failing suite (vmtest2, vmtest3 and uitest only printed `FAIL` before; fixed).
 - Sandbox has no network for tools (pip works for pypi); no z3/ortools/pysat. numpy, scipy, networkx, node, gcc exist. Command limit 300 s: run long jobs in the foreground with timeouts. The tool shell is plain `sh` (no brace expansion, no `<(...)`, no `time`): use `bash script.sh` for anything fancy.
 - **Always generate with `--avoid-saturated --min-open ...` at every size.** The old 10x10 recipe lacked them and the user got a giveaway puzzle (see reviews).
 - When the user claims a puzzle fault, check with `Puzzle.solutions` (exact) and `verify`. Example: the 12x12 "2nd solution" was his first finish breaking the no-2x2 rule; the puzzle was unique.

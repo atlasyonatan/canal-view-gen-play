@@ -150,4 +150,4 @@ now+=2000; fresh(); for(const c of [0,1,2,3,4,5,10,11,12,17,18,23,24])mclick(c);
 run('globalThis.__s6='+run('logJSON()')); run('restore(__s6)');
 ok('the check survives save and load', run('ev[ev.length-1].check.ok')===true&&run('done')===true);
 ok('the finish UI message is unchanged (no rule report shown)', !/rule|2x2|clue/i.test(els['#msg'].textContent||''));
-console.log(fails?`\n${fails} FAILED`:'\nall touch tests passed');
+console.log(fails?`\n${fails} FAILED`:'\nall touch tests passed');if(fails)process.exitCode=1;

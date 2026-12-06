@@ -77,5 +77,5 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   $('#rows').value='6';$('#cols').value='6';$('#maxd').value='any';$('#mind').value='0';$('#open').value='0';$('#sat').checked=false;$('#seed').value='9';$('#go').click();
   ok('max depth "any" generates',await until(()=>!$('#go').disabled)&&!$('#res').hidden&&/seed 9 /.test($('#meta').textContent)&&/depth 0–any/.test($('#meta').textContent));
   ok('no script errors during the whole run',errs.length==0);
-  console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');w.close();
+  console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');if(fails)process.exitCode=1;w.close();
 })();
