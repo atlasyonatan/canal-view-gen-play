@@ -15,7 +15,7 @@ module.exports = function (opts) {
   const ctx = { document: { querySelector: el, addEventListener() {}, createElement: () => stub, body: stub, documentElement: { style: { setProperty() {}, removeProperty() {} } } },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, getComputedStyle: () => ({ getPropertyValue: () => '#123456' }),
     innerWidth: 1400, innerHeight: 900, addEventListener(n, f) { (winHandlers[n] = winHandlers[n] || []).push(f) }, setInterval() {}, setTimeout() {}, clearTimeout() {}, Option: function () {},
-    navigator: {}, location: opts.location, history: opts.history, confirm: () => true, prompt: () => null, alert() {}, console, Date: class extends Date { static now() { return now } }, matchMedia: () => ({ matches: true }) };
+    navigator: opts.navigator || {}, location: opts.location, history: opts.history, confirm: () => true, prompt: () => null, alert() {}, console, Date: class extends Date { static now() { return now } }, matchMedia: () => ({ matches: true }) };
   vm.createContext(ctx); vm.runInContext(js, ctx);
   let fails = 0, passes = 0;
   return { run: c => vm.runInContext(c, ctx), els, handlers, winHandlers, shown, advance: ms => { now += ms }, page: PAGE,

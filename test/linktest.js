@@ -77,9 +77,44 @@ function boot(hash) {                                   // a fresh notebook page
   ok('without any history object the dialog still opens', h2.els['#src'].value === TXT);
 }
 
+let shareDone;
+// ---- Share puzzle: copies a link to this notebook that opens Import with the loaded puzzle and its properties
+{
+  const bootShare = o => {                              // o: { hash, protocol, blocked }
+    o = o || {};
+    const loc = { hash: o.hash || '', pathname: '/site/canal_view_notebook.html', search: '?x=1', protocol: o.protocol || 'https:',
+      get href() { return (this.protocol === 'file:' ? 'file://' : 'https://example.org') + this.pathname + this.search + this.hash; } };
+    const copied = [], nav = { clipboard: { writeText: async t => { if (o.blocked) throw new Error('blocked'); copied.push(t); } } };
+    const h = make({ location: loc, history: { replaceState() { loc.hash = ''; } }, navigator: nav });
+    return { h, loc, copied, run: h.run, msg: () => h.els['#msg'].textContent, share: () => h.els['#bShare'].onclick() };
+  };
+  const BASE = 'https://example.org/site/canal_view_notebook.html?x=1#puzzle=';
+  const b = bootShare({ hash: link(TXT) });
+  b.h.els['#bLoad'].onclick();
+  shareDone = (async () => {
+    await b.share();
+    ok('Share copies a link to this notebook with the loaded puzzle, properties included (name, description, spoiler sections)', b.copied.length === 1 && b.copied[0] === BASE + encodeURIComponent(TXT.trim()));
+    ok('...exactly one # in the link, and the toast says it was copied', b.copied[0].split('#').length === 2 && b.msg() === 'Puzzle link copied.');
+    const again = boot(b.copied[0].slice(b.copied[0].indexOf('#')));
+    ok('opening the shared link gives Import the same puzzle text, all sections intact', again.shown() === 1 && again.box() === TXT.trim());
+    b.run('mark(P.cells.findIndex(c=>c===null),1)');
+    await b.share();
+    ok('the solving progress is not part of the link, only the puzzle', b.copied.length === 2 && b.copied[1] === b.copied[0]);
+    const s = bootShare({ hash: '#foo' });
+    await s.share();
+    ok('the sample board shares too, and the current fragment is replaced, not appended', s.copied.length === 1 && s.copied[0] === BASE + encodeURIComponent(s.run('text')) && !s.copied[0].includes('#foo') && s.copied[0].split('#').length === 2);
+    const f = bootShare({ protocol: 'file:' });
+    await f.share();
+    ok('opened from a local file the link is a file: link and the toast warns that it only opens on this device', f.copied.length === 1 && f.copied[0].startsWith('file:///site/canal_view_notebook.html?x=1#puzzle=') && /only opens on this device/.test(f.msg()));
+    const x = bootShare({ blocked: true });
+    let threw = false; try { await x.share(); } catch { threw = true; }
+    ok('when copying is blocked nothing is copied, the toast says so and nothing throws', !threw && x.copied.length === 0 && x.msg() === 'Copy blocked on this browser.');
+      })();
+}
+
 // ---- stub DOMs (the other tests) have no location at all
 {
   const h = make();
   ok('without a location the page starts normally and ignores links', h.run('P.rows') === 11 && !h.shown['#imp']);
 }
-h0.done('link');
+shareDone.then(() => h0.done('link'));

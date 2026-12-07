@@ -6,10 +6,10 @@ let fails=0;const ok=(n,c)=>{if(!c)fails++;console.log((c?'PASS':'FAIL')+'  '+n)
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f())return true;await sleep(20)}return false};
 (async()=>{
-  const errs=[];const copied=[];
+  const errs=[];const copied=[];let clipFail=false;
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',
     beforeParse(w){w.addEventListener('error',e=>errs.push(e.message));w.console.error=m=>errs.push(String(m));
-      Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async t=>{copied.push(t)}}})}});
+      Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async t=>{if(clipFail)throw new Error('blocked');copied.push(t)}}})}});
   const w=dom.window,d=w.document,$=s=>d.querySelector(s);
   ok('page loads without script errors',errs.length==0);
   ok('no Worker in this environment: the timer fallback is what gets tested',typeof w.Worker==='undefined');
@@ -47,6 +47,14 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   $('#copy').click();await sleep(20);ok('Copy follows the options',copied.length==2&&copied[1]===T());
   ok('the options are remembered in localStorage',(l=>l&&l.osrc===false&&l.opar===false&&l.orep===false)(JSON.parse(w.localStorage.getItem('cvg'))));
   tog('osrc',true);tog('opar',true);tog('orep',true);ok('re-checking restores everything',has('[source]')&&has('generator-params')&&has('generator-report')&&FRAG()===T());
+  // Share puzzle copies the Play link as an absolute link
+  {const n=copied.length;$('#share').click();await sleep(20);
+   ok('Share puzzle copies the Play link, made absolute, with exactly the text shown',copied.length==n+1&&copied[n]==='https://example.org/canal_view_notebook.html#puzzle='+encodeURIComponent(T())&&copied[n]===$('#play').href);
+   ok('...says so, as a normal (not error) status',/^Link copied\./.test($('#status').textContent)&&$('#status').className===''&&!/local file/.test($('#status').textContent));
+   tog('opar',false);$('#share').click();await sleep(20);
+   ok('Share follows the option checkboxes like Copy and Play',copied.length==n+2&&copied[n+1]==='https://example.org/canal_view_notebook.html#puzzle='+encodeURIComponent(T())&&!decodeURIComponent(copied[n+1]).includes('generator-params'));
+   tog('opar',true);clipFail=true;$('#share').click();await sleep(20);clipFail=false;
+   ok('when copying is blocked nothing is copied and the status is an error pointing at the Play button',copied.length==n+2&&/^Copy blocked/.test($('#status').textContent)&&/Play/.test($('#status').textContent)&&$('#status').className==='err');}
   // next seed
   $('#next').click();ok('Next seed uses seed+1',$('#seed').value=='209');
   ok('...and generates another puzzle',await until(()=>!$('#go').disabled)&&$('#name').textContent!=='10x10-glacier-cypress-banjo'&&/seed 209/.test($('#meta').textContent));
@@ -77,6 +85,15 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   // 'any' depth (exact search) works on a small board
   $('#rows').value='6';$('#cols').value='6';$('#maxd').value='any';$('#mind').value='0';$('#open').value='0';$('#sat').checked=false;$('#seed').value='9';$('#go').click();
   ok('max depth "any" generates',await until(()=>!$('#go').disabled)&&!$('#res').hidden&&/seed 9 /.test($('#meta').textContent)&&/depth 0–any/.test($('#meta').textContent));
+  {// the same button on a local file: the link is a file: link and the message says it only opens on this device
+    const c2=[],e2=[];const d2=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'file:///tmp/site/canal_view_generator.html',
+      beforeParse(w2){w2.addEventListener('error',e=>e2.push(e.message));Object.defineProperty(w2.navigator,'clipboard',{value:{writeText:async t=>{c2.push(t)}}})}});
+    const q=s=>d2.window.document.querySelector(s);
+    q('#rows').value='5';q('#cols').value='5';q('#maxd').value='1';q('#mind').value='0';q('#open').value='0';q('#sat').checked=false;q('#seed').value='4';q('#go').click();
+    ok('(page opened from a local file) generates',await until(()=>!q('#go').disabled)&&!q('#res').hidden&&e2.length==0);
+    q('#share').click();await sleep(20);
+    ok('...Share copies a file: link to the sibling notebook and warns that it only opens on this device',c2.length==1&&c2[0].startsWith('file:///tmp/site/canal_view_notebook.html#puzzle=')&&/only opens on this device/.test(q('#status').textContent));
+    d2.window.close()}
   ok('no script errors during the whole run',errs.length==0);
   console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');if(fails)process.exitCode=1;w.close();
 })();

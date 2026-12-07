@@ -47,7 +47,7 @@ small{color:var(--mute)}
 <aside>
 <h1><span>Canal View notebook</span><span id="timer">0:00</span></h1>
 <div id="pBar" class="row" hidden><span id="pName"></span><button id="bInfo" hidden>Info</button></div>
-<div class="row"><button id="bImp">Import board</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bPen">Pen colors</button></div>
+<div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bPen">Pen colors</button></div>
 <div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction: close and flip (C)</button><button id="bAb">Abandon world</button></div>
 <div class="row"><button id="bFlag">Flag contradiction cells (F)</button><button id="bNote">Note</button><button id="bAha">Aha</button><button id="bFin">Finish</button></div>
 <div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bCopy">Copy log</button><button id="bLog">View log</button><button id="bReset">Clear</button></div><input type="file" id="fi" accept=".json,application/json" hidden>
@@ -300,6 +300,8 @@ function finish(){
   log('finish',{solved:[...Array(P.rows)].map((_,r)=>row(r)).join('\n'),baseOnly:base,openWorlds:layers.length-1,check});
   done=true;save();draw();msg('Finished. Save to file or copy the log to share it.')}
 $('#bFin').onclick=()=>{if(done)return;layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
+// Share puzzle: a link to this notebook that opens Import with the loaded puzzle and its properties (the board text as loaded, not the solving log).
+$('#bShare').onclick=async()=>msg(await copy(location.href.split('#')[0]+'#puzzle='+encodeURIComponent(text))?(location.protocol=='file:'?'Puzzle link copied. It points to a local file, so it only opens on this device.':'Puzzle link copied.'):'Copy blocked on this browser.');
 $('#bCopy').onclick=async()=>msg(await copy(logJSON())?`Log copied (${ev.length} events).`:'Copy blocked: use View log.');
 $('#bLog').onclick=()=>{$('#lgText').value=logJSON();$('#lgInfo').textContent=`${ev.length} events`;$('#lg').showModal()};
 $('#bCopy2').onclick=async()=>{$('#lgInfo').textContent=await copy($('#lgText').value)?'copied':'copy blocked, select the text instead'};
