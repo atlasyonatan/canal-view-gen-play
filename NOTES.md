@@ -48,6 +48,7 @@ Implementation details (notebook, `parse` in `src/notebook.html`): a header is a
 Shade empty cells: shaded cells form ONE orthogonally connected group, clue cells are never shaded, no 2x2 fully shaded, a clue's number = sum of the lengths of the contiguous shaded runs leaving it in the 4 directions (run stops at an unshaded cell, a clue or the edge). `?` clue = unshaded cell with a hidden number (a roadblock, no count). Shaded set non-empty.
 
 ## Files
+- Notebook: a number fades when satisfied (exact count and all four views closed; guess marks count; `?` never). No error colour, on purpose (may revisit).
 - `src/nav.html`: slim top bar on every page, same browser tab. The notebook autosaves; the generator keeps its last puzzle (`cvg-last`).
 - `src/rules.html` -> `build/canal_view_rules.html`: rules with example boards (`test/rulestest.js` checks them). Game rules only; notebook usage help belongs in the notebook. Reached from the nav bar and the index (not logged). The README repeats the text by hand (no sync test, on purpose).
 - `src/shared.css`: palette and board cells, pasted by `tools/build.js` into the notebook and rules page so each stays one file.

@@ -6,7 +6,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "build": "node tools/build.js",
-    "test:notebook": "node test/vmtest2.js && node test/vmtest3.js && node test/vmtest4.js && node test/linktest.js",
+    "test:notebook": "node test/vmtest2.js && node test/vmtest3.js && node test/vmtest4.js && node test/linktest.js && node test/fadetest.js",
     "test:engine": "node test/enginetest.js && node test/goldentest.js && node test/propstest.js",
     "test:cli": "node test/clitest.js",
     "test:pages": "node test/uitest.js && node test/rulestest.js && node test/restoretest.js",
