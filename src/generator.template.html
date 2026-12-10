@@ -7,7 +7,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--bad:#ff7b6b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+main{max-width:560px;margin:0 auto;padding:16px 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 h1{font-size:17px;margin:0}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px}
@@ -35,7 +35,7 @@ small,.mute{color:var(--mute)}
 details{margin-top:8px}summary{cursor:pointer;color:var(--mute)}
 textarea{width:100%;height:150px;margin-top:6px;font:12px/1.3 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical}
 #stats div{margin-top:2px}
-</style></head><body>
+</style></head><body><!--NAV-->
 <main>
 <h1>Canal View generator</h1>
 <div class="box">
@@ -153,7 +153,7 @@ function drawBoard(){
   const b=$('#board');b.style.setProperty('--s',s+'px');b.style.gridTemplateColumns=`repeat(${r.cols},${s}px)`;
   let h='';for(let i=0;i<r.rows*r.cols;i++)h+=clue.has(i)?`<div class="c"><div class="clue">${clue.get(i)}</div></div>`:`<div class="c">${showSol&&r.solution[i]==1?'<div class="sh"></div>':''}</div>`;
   b.innerHTML=h;$('#sol').textContent=showSol?'Hide solution':'Show solution'}
-function show(r,secs){
+function show(r,secs,restored){
   last=r;showSol=false;$('#res').hidden=false;$('#name').textContent=r.name;
   const f=S.fill.map(x=>Math.round(x*100));
   $('#meta').textContent=`seed ${r.seed} · ${r.rows}×${r.cols} · depth ${S.minDepth}–${S.maxDepth==null?'any':S.maxDepth} · prefer ${S.interestBias.toFixed(1)} · fill ${f[0]}–${f[1]}% · ${S.avoidSaturated?'no giveaway clues':'giveaways allowed'} · open ≥ ${Math.round(S.minOpen*100)}%`;
@@ -161,7 +161,8 @@ function show(r,secs){
   $('#stats').innerHTML=`<div>${r.clues.length} clues of ${r.rows*r.cols} · guess depth ${r.grade.depth}${r.grade.solved?'':' (beyond graded depth)'} · ${r.attempts} attempt${r.attempts==1?'':'s'} · ${secs.toFixed(1)} s</div>`+
     `<div class="mute">big (≥4) ${p.big} · ones ${p.ones} · 2s/3s ${p.small} · on edge ${p.edge} · giveaway clues ${r.saturated} · open after plain deduction ${Math.round(r.openShare*100)}%</div>`;
   setText();drawBoard();status('Done. Press Play to open it in the notebook, or copy the puzzle.');
-  if($('#res').scrollIntoView)$('#res').scrollIntoView({block:'start',behavior:'smooth'});
+  try{localStorage.setItem('cvg-last',JSON.stringify({r,S,secs}))}catch{}
+  if(!restored&&$('#res').scrollIntoView)$('#res').scrollIntoView({block:'start',behavior:'smooth'});
 }
 $('#sol').onclick=()=>{if(!last)return;showSol=!showSol;drawBoard()};
 async function copyText(s){
@@ -178,5 +179,7 @@ $('#share').onclick=async()=>{if(!last)return;
   if(await copyText($('#play').href))status(location.protocol=='file:'?'Link copied. It points to a local file, so it only opens on this device.':'Link copied. Whoever opens it gets this puzzle in the notebook.');
   else status('Copy blocked: long-press the Play button and choose Copy link.',true)};
 addEventListener('resize',()=>{if(last)drawBoard()});
+// the last puzzle comes back after switching pages (solution hidden)
+try{const o=JSON.parse(localStorage.getItem('cvg-last')||'null');if(o){S=o.S;show(o.r,o.secs,true);status('Showing your last puzzle.')}}catch{last=null;$('#res').hidden=true}
 </script>
 </body></html>

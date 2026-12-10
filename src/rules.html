@@ -6,7 +6,7 @@
 /*PALETTE*/
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:480px;margin:0 auto;padding:16px 16px max(24px,env(safe-area-inset-bottom))}
 h1{font-size:22px;margin:0}h2{font-size:17px;margin:28px 0 4px}p{margin:4px 0}
 /*CELLS*/
 .c{cursor:default}
@@ -15,7 +15,7 @@ figure{margin:0;--s:34px}figcaption{font-size:14px;margin-top:4px;max-width:calc
 .b{display:grid;width:max-content;border:2px solid var(--ink);background:var(--panel)}
 .sh{background:var(--p0)}
 .bad::before{content:'';position:absolute;inset:1px;border:3px solid var(--p1)}
-</style></head><body><main>
+</style></head><body><!--NAV--><main>
 <h1>Canal View rules</h1>
 <p>Shade some empty cells to make a canal. Numbered cells are never shaded.</p>
 <div class="pair"><figure data-b="2.#./#.#./####/.1.#"><figcaption>A finished puzzle</figcaption></figure></div>

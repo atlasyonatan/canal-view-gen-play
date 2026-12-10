@@ -37,7 +37,7 @@ The generator also runs from the command line: `node cli/cv.js generate --rows 1
 ## Layout
 | Path | What |
 |---|---|
-| `src/` | sources: `engine.js` (generator and solver), `notebook.html`, `generator.template.html`, `rules.html`, `shared.css` (pasted into the notebook and rules page at build time) |
+| `src/` | sources: `engine.js` (generator and solver), `notebook.html`, `generator.template.html`, `rules.html`, `nav.html` (the top bar, pasted into every page), `shared.css` (pasted into the notebook and rules page at build time) |
 | `cli/` | `cv.js`: command line generator, `node cli/cv.js generate --help` |
 | `.github/workflows/` | `pages.yml`: tests, then publishes `build/` to GitHub Pages |
 | `build/` | the built site: the three standalone pages plus `index.html`; gitignored, made by `npm run build` (the tests run on them, CI publishes it) |

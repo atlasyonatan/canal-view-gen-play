@@ -28,7 +28,7 @@ if (files.includes('index.html')) {
   ok('index.html links to all three pages', FILES.slice(0, 3).every(f => targets.includes(f)));
   ok('every index.html link points at a file in build/', targets.length > 0 && targets.every(t => files.includes(t)));
 }
-ok('the notebook links to the rules page', attrs(page('canal_view_notebook.html')).some(([k, v]) => k === 'href' && v === 'canal_view_rules.html'));
+for (const f of FILES) ok(`${f}: nav bar links all four pages and marks its own`, FILES.every(t => page(f).includes(`<a href="${t}"`)) && page(f).includes(`<a href="${f}" aria-current="page"`));
 const play = attrs(page('canal_view_generator.html')).filter(([k, v]) => k === 'href' && /canal_view_notebook\.html/.test(v)).map(x => x[1]);
 ok('the generator links to the notebook as a sibling file (the Play link)', play.length > 0 && play.every(v => v.split(/[?#]/)[0] === 'canal_view_notebook.html') && files.includes('canal_view_notebook.html'));
 const code = page('canal_view_generator.html');
