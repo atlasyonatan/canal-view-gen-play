@@ -45,14 +45,14 @@ small{color:var(--mute)}
 <div id="pBar" class="row" hidden><span id="pName"></span><button id="bInfo" hidden>Info</button></div>
 <section><h2>Solve</h2>
 <div class="row"><button id="bUndo">Undo</button><button id="bRedo">Redo</button></div>
-<div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction (C)</button><button id="bAb">Abandon world</button></div>
-<div class="row"><button id="bFlag">Flag cells (F)</button><button id="bNote">Note</button><button id="bFin">Finish</button></div></section>
+<div class="row"><button id="bGuess">Guess</button><button id="bClose">Contradiction</button><button id="bAb">Abandon world</button></div>
+<div class="row"><button id="bFlag">Flag cells</button><button id="bNote">Note</button><button id="bFin">Finish</button></div></section>
 <section><h2>Puzzle</h2><div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bReset">Clear</button><button id="bPen">Pen colors</button></div></section>
 <section><h2>Save and log</h2><div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bLog">View log</button></div></section>
 <input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
-<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Nothing here checks your logic.</small>
+<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Numbers fade when satisfied; nothing else checks your logic.<br>Keys: G guess, C contradiction, F flag cells, Esc cancel, Ctrl+Z undo, Ctrl+Y redo.</small>
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
