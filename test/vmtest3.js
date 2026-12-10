@@ -52,7 +52,7 @@ ok('double tap on a shaded cell replaces it with unshaded', val(15)==2);
 now+=1000; tap(15); tap(15); ok('double tap on an unshaded cell clears it', val(15)==null);
 now+=1000; fresh(); tap(15); tap(15); now+=1000; tap(15); flush();
 ok('single tap on an unshaded cell replaces it with shaded', val(15)==1);
-now+=1000; fresh(); tap(15); run("document.querySelector('#bAha').onclick()"); flush(); tap(15); flush();
+now+=1000; fresh(); tap(15); run("document.querySelector('#bNote').onclick()"); flush(); tap(15); flush();
 ok('a pending tap still lands if another button is used first', val(15)==null && run('ev.filter(e=>e.type=="mark").length')==1 && run('ev.filter(e=>e.type=="unmark").length')==1);
 now+=2000; fresh(); now+=2000; fresh(); handlers['#grid:mousedown']({target:tgt(15),button:0,preventDefault(){}});
 ok('mouse left click still shades', val(15)==1);
@@ -106,7 +106,6 @@ now+=60000; run("document.querySelector('#bNote').onclick()"); run("document.que
 ok('a note after finish is logged', run('ev[ev.length-1].type')=='note' && run('ev[ev.length-1].text')=='after');
 ok('a note after finish does NOT restart the timer', run('done')===true && run('elapsed()')==e1);
 ok('...and its logged time stays at the finish time', run('ev[ev.length-1].ms')==run('ev[ev.length-2].ms'));
-run("document.querySelector('#bAha').onclick()"); ok('aha after finish does not restart the timer either', run('done')===true && run('elapsed()')==e1);
 now+=5000; tap(16); flush(); ok('a board change restarts it', run('done')===false);
 
 // ---- a deeper world cannot overwrite a mark that a lower world holds ----

@@ -22,6 +22,7 @@ h1{font-size:17px;margin:0;display:flex;justify-content:space-between;align-item
 .ps{margin-top:10px}.ps b{font-size:12px}.gen{color:var(--mute);font-size:11px;margin-left:6px}
 .ps pre{margin:3px 0 0;white-space:pre-wrap;word-break:break-word;font:12px/1.35 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;max-height:40vh;overflow:auto}
 .row{display:flex;flex-wrap:wrap;gap:6px}
+section{display:flex;flex-direction:column;gap:6px}h2{font-size:12px;font-weight:600;color:var(--mute);margin:0}
 button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
 button.on{background:var(--ink);color:var(--panel)}
@@ -42,10 +43,13 @@ small{color:var(--mute)}
 <aside>
 <h1><span>Canal View notebook</span><span id="timer">0:00</span></h1>
 <div id="pBar" class="row" hidden><span id="pName"></span><button id="bInfo" hidden>Info</button></div>
-<div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bPen">Pen colors</button></div>
-<div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction: close and flip (C)</button><button id="bAb">Abandon world</button></div>
-<div class="row"><button id="bFlag">Flag contradiction cells (F)</button><button id="bNote">Note</button><button id="bAha">Aha</button><button id="bFin">Finish</button></div>
-<div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bCopy">Copy log</button><button id="bLog">View log</button><button id="bReset">Clear</button></div><input type="file" id="fi" accept=".json,application/json" hidden>
+<section><h2>Solve</h2>
+<div class="row"><button id="bUndo">Undo</button><button id="bRedo">Redo</button></div>
+<div class="row"><button id="bGuess">Guess (G)</button><button id="bClose">Contradiction (C)</button><button id="bAb">Abandon world</button></div>
+<div class="row"><button id="bFlag">Flag cells (F)</button><button id="bNote">Note</button><button id="bFin">Finish</button></div></section>
+<section><h2>Puzzle</h2><div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bReset">Clear</button><button id="bPen">Pen colors</button></div></section>
+<section><h2>Save and log</h2><div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bLog">View log</button></div></section>
+<input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
 <small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Nothing here checks your logic.</small>
@@ -275,7 +279,6 @@ $('#bUndo').onclick=()=>go(-1);$('#bRedo').onclick=()=>go(1);
 const startGuess=()=>{pending=!pending;flagMode=false;draw()},toggleFlag=()=>{flagMode=!flagMode;pending=false;draw()};
 $('#bGuess').onclick=startGuess;$('#bFlag').onclick=toggleFlag;
 $('#bClose').onclick=()=>closeWorld(true);$('#bAb').onclick=()=>closeWorld(false);
-$('#bAha').onclick=()=>{log('aha');save();msg('Aha logged.')};
 $('#bInfo').onclick=openInfo;$('#inClose').onclick=()=>$('#info').close();
 $('#bNote').onclick=()=>{$('#ntText').value='';$('#nt').showModal();$('#ntText').focus()};
 $('#ntCancel').onclick=()=>$('#nt').close();
@@ -302,7 +305,6 @@ function finish(){
 $('#bFin').onclick=()=>{if(done)return;layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
 // Share puzzle: a link to this notebook that opens Import with the loaded puzzle and its properties (the board text as loaded, not the solving log).
 $('#bShare').onclick=async()=>msg(await copy(location.href.split('#')[0]+'#puzzle='+encodeURIComponent(text))?(location.protocol=='file:'?'Puzzle link copied. It points to a local file, so it only opens on this device.':'Puzzle link copied.'):'Copy blocked on this browser.');
-$('#bCopy').onclick=async()=>msg(await copy(logJSON())?`Log copied (${ev.length} events).`:'Copy blocked: use View log.');
 $('#bLog').onclick=()=>{$('#lgText').value=logJSON();$('#lgInfo').textContent=`${ev.length} events`;$('#lg').showModal()};
 $('#bCopy2').onclick=async()=>{$('#lgInfo').textContent=await copy($('#lgText').value)?'copied':'copy blocked, select the text instead'};
 $('#bDl').onclick=download;$('#bSave').onclick=()=>{download();msg('Saved. Use Load from file to continue later.')};
