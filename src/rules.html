@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canal View rules</title>
+<style>
+/*PALETTE*/
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:28px 0 4px}p{margin:4px 0}
+/*CELLS*/
+.c{cursor:default}
+.pair{display:flex;flex-wrap:wrap;gap:20px;margin-top:12px}
+figure{margin:0;--s:34px}figcaption{font-size:14px;margin-top:4px;max-width:calc(var(--s)*4 + 4px)}
+.b{display:grid;width:max-content;border:2px solid var(--ink);background:var(--panel)}
+.sh{background:var(--p0)}
+.bad::before{content:'';position:absolute;inset:1px;border:3px solid var(--p1)}
+</style></head><body><main>
+<h1>Canal View rules</h1>
+<p>Shade some empty cells to make a canal. Numbered cells are never shaded.</p>
+<div class="pair"><figure data-b="2.#./#.#./####/.1.#"><figcaption>A finished puzzle</figcaption></figure></div>
+
+<h2>1. What numbers see</h2>
+<p>A number counts the shaded cells it can see: up, down, left and right, added together.</p>
+<p>The view stops at a cell that isn’t shaded, at another number, or at the edge.</p>
+<div class="pair">
+<figure data-b="####/#..#/5###" data-rule="ok"><figcaption>✓ 2 up + 3 right = 5</figcaption></figure>
+<figure data-b="####/#..#/4###" data-rule="number" data-bad="0,0 1,0 2,0 2,1 2,2 2,3"><figcaption>✗ This 4 sees 5 cells</figcaption></figure>
+</div>
+
+<h2>2. Connected</h2>
+<p>All shaded cells must connect to each other.</p>
+<p>Cells connect through their sides. Touching only at a corner doesn’t count.</p>
+<div class="pair">
+<figure data-b="##./.##/..#" data-rule="ok"><figcaption>✓ All connected</figcaption></figure>
+<figure data-b="##./..#/..#" data-rule="connected" data-bad="1,2 2,2"><figcaption>✗ Only a corner touches</figcaption></figure>
+</div>
+
+<h2>3. No pools</h2>
+<p>Never shade all four cells of a 2×2 area.</p>
+<p>Three out of four is fine.</p>
+<div class="pair">
+<figure data-b="##./#../##." data-rule="ok"><figcaption>✓ Three of four</figcaption></figure>
+<figure data-b="##./##./.#." data-rule="pool" data-bad="0,0 0,1 1,0 1,1"><figcaption>✗ A pool</figcaption></figure>
+</div>
+
+<p style="margin-top:28px"><b>?</b> is a number with a hidden value: never shaded, nothing to count, but it still stops the view.</p>
+</main>
+<script>
+for(const f of document.querySelectorAll('figure[data-b]')){
+  const rows=f.dataset.b.split('/'),bad=(f.dataset.bad||'').split(' '),g=document.createElement('div');
+  g.className='b';g.style.gridTemplateColumns=`repeat(${rows[0].length},var(--s))`;
+  g.setAttribute('role','img');g.setAttribute('aria-label','Example board: '+f.textContent.trim());
+  rows.forEach((row,r)=>[...row].forEach((v,c)=>{
+    const d=document.createElement('div');d.className='c'+(bad.includes(r+','+c)?' bad':'');
+    if(v!='.'){const m=document.createElement('div');m.className=v=='#'?'sh':'clue';if(v!='#')m.textContent=v;d.append(m)}
+    g.append(d)}));
+  f.prepend(g)}
+</script></body></html>

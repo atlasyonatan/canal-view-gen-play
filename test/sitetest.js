@@ -5,11 +5,11 @@ const BUILD = process.argv[2] || path.join(__dirname, '..', 'build');
 if (!fs.existsSync(BUILD)) { console.log('build/ not found (run `npm run build` first). Usage: node test/sitetest.js [path/to/build]'); process.exit(1); }
 let fails = 0, passes = 0;
 const ok = (n, c) => { if (c) passes++; else { fails++; process.exitCode = 1; } console.log((c ? 'PASS' : 'FAIL') + '  ' + n); };
-const FILES = ['canal_view_generator.html', 'canal_view_notebook.html', 'index.html'];
+const FILES = ['canal_view_generator.html', 'canal_view_notebook.html', 'canal_view_rules.html', 'index.html'];
 const files = fs.readdirSync(BUILD).sort();
 const page = f => fs.readFileSync(path.join(BUILD, f), 'utf8');
 
-ok('build/ holds exactly index.html and the two pages (no stale or extra files)', JSON.stringify(files) === JSON.stringify(FILES.slice().sort()));
+ok('build/ holds exactly index.html and the three pages (no stale or extra files)', JSON.stringify(files) === JSON.stringify(FILES.slice().sort()));
 
 // every URL-carrying attribute of every page
 const attrs = html => [...html.matchAll(/\s(href|src|action|poster|data|srcset|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map(m => [m[1].toLowerCase(), m[2] !== undefined ? m[2] : m[3]]);
@@ -25,9 +25,10 @@ for (const f of FILES.filter(x => files.includes(x))) {
 // links between the files resolve to files that are really there
 if (files.includes('index.html')) {
   const targets = attrs(page('index.html')).filter(([k]) => k === 'href').map(([, v]) => v.split(/[?#]/)[0]);
-  ok('index.html links to both pages', FILES.slice(0, 2).every(f => targets.includes(f)));
+  ok('index.html links to all three pages', FILES.slice(0, 3).every(f => targets.includes(f)));
   ok('every index.html link points at a file in build/', targets.length > 0 && targets.every(t => files.includes(t)));
 }
+ok('the notebook links to the rules page', attrs(page('canal_view_notebook.html')).some(([k, v]) => k === 'href' && v === 'canal_view_rules.html'));
 const play = attrs(page('canal_view_generator.html')).filter(([k, v]) => k === 'href' && /canal_view_notebook\.html/.test(v)).map(x => x[1]);
 ok('the generator links to the notebook as a sibling file (the Play link)', play.length > 0 && play.every(v => v.split(/[?#]/)[0] === 'canal_view_notebook.html') && files.includes('canal_view_notebook.html'));
 const code = page('canal_view_generator.html');
