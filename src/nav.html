@@ -1,4 +1,5 @@
-<style>:root{--nav:calc(33px + env(safe-area-inset-top,0px))}
+<style>html{scrollbar-gutter:stable}   /* same width with or without a scrollbar, so nothing shifts sideways */
+:root{--nav:calc(33px + env(safe-area-inset-top,0px))}
 .nav{box-sizing:border-box;height:var(--nav);padding-top:env(safe-area-inset-top,0px);display:flex;justify-content:center;gap:4px;border-bottom:1px solid var(--line);font:13px/32px system-ui,-apple-system,"Segoe UI",sans-serif}
 .nav a{padding:0 10px;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent}
 .nav a[aria-current]{color:var(--ink);border-color:var(--ink)}.nav a:focus-visible{outline:2px solid var(--p0,currentColor);outline-offset:-2px}</style>
