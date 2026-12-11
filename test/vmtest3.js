@@ -15,6 +15,7 @@ const ctx={document:{querySelector:el,addEventListener(){},createElement:()=>stu
  matchMedia:()=>({matches:true})};
 vm.createContext(ctx); vm.runInContext(js,ctx);
 const run=c=>vm.runInContext(c,ctx); let fails=0; const ok=(n,c)=>{if(!c)fails++;console.log((c?'PASS':'FAIL')+'  '+n)};
+const J=JSON.stringify;
 const flush=()=>{while(timers.length){const t=timers.shift();now+=300;t.f()}};
 const added=[];
 els['#grid']=el('#grid'); el('#grid').querySelector=()=>({classList:{add:x=>added.push(x),remove(){}}});
@@ -123,6 +124,32 @@ mclick(16); ok('...but can be rooted on an unmarked one', run('layers.length')==
 now+=2000; fresh(); run('startGuess()'); mclick(11); run('startGuess()'); const n3=nev(); mclick(11,2);
 ok('a depth-2 guess cannot sit on a depth-1 mark either', run('layers.length')==2 && run('pending')===true && nev()==n3);
 mclick(12,2); ok('...but can sit on an unmarked cell (unshaded root)', run('layers.length')==3 && run('layers[2].root.v')==2 && run('layers[2].root.c')==12);
+// ---- the root cell is its world's premise: the same mark abandons the guess, the other mark restarts it ----
+const grid=()=>els['#grid'].innerHTML, rings=()=>(grid().match(/class="ring"/g)||[]).length;
+now+=2000; fresh(); mclick(15); run('startGuess()'); mclick(11); mclick(12); mclick(16,2);
+ok('(setup) a world with a root and two more marks', run('layers.length')==2 && run('layers[1].root.v')==1 && Object.keys(run('layers[1].m')).length==3);
+let nr=nev(); mclick(11);
+ok('the same mark on the root abandons the guess: no world, no ring left behind', run('layers.length')==1 && rings()==0 && run('layers[0].m[11]')===undefined);
+ok('...it is one logged abandon (with what was discarded) and guess mode is armed again, like the Abandon button', nev()==nr+1 && run('ev[ev.length-1].type')=='abandon' && run('ev[ev.length-1].root.c')==11 && run('ev[ev.length-1].closed')==1 && run('pending')===true);
+ok('...the base world keeps its own marks', run('layers[0].m[15]')==1);
+run("document.querySelector('#bUndo').onclick()");
+ok('one undo brings the whole world back, marks and ring', run('layers.length')==2 && Object.keys(run('layers[1].m')).length==3 && run('layers[1].root.c')==11 && rings()==1);
+nr=nev(); mclick(11,2);
+ok('the other mark on the root restarts the guess in place: same cell, new mark, the old inner marks are gone', run('layers.length')==2 && run('layers[1].root.c')==11 && run('layers[1].root.v')==2 && J(run('layers[1].m'))==J({11:2}) && rings()==1);
+ok('...one logged reguess event, guess mode off', nev()==nr+1 && run('ev[ev.length-1].type')=='reguess' && run('ev[ev.length-1].v')==2 && run('ev[ev.length-1].root.v')==1 && run('pending')===false);
+run("document.querySelector('#bUndo').onclick()");
+ok('one undo restores the old guess with its marks (the restart is a single step)', run('layers[1].root.v')==1 && Object.keys(run('layers[1].m')).length==3);
+run("document.querySelector('#bRedo').onclick()"); mclick(11,2);
+ok('(redo, then) the same mark on an unshaded root abandons it too', run('layers.length')==1 && run('pending')===true);
+now+=2000; fresh(); run('startGuess()'); mclick(11); mclick(11,2); run("document.querySelector('#bClose').onclick()");
+ok('Contradiction after a restart flips the NEW root (it used to flip the old mark)', run('layers.length')==1 && run('layers[0].m[11]')==1);
+now+=2000; fresh(); mclick(15); run('startGuess()'); mclick(11); mclick(12); run('startGuess()'); mclick(16); nr=nev(); mclick(12);
+ok('a deeper world cannot touch the lower root; nothing is logged', run('layers.length')==3 && nev()==nr);
+mclick(16);
+ok('the deepest root abandons only its own world', run('layers.length')==2 && run('layers[1].root.c')==11 && run('layers[1].m[12]')==1);
+now+=2000; fresh(); run('startGuess()'); mclick(11); mclick(12); mclick(11,2); mclick(16);
+run('globalThis.__r7='+run('logJSON()')); const before7=run('snap()'); run('restore(__r7)');
+ok('a log with abandon and reguess replays to the same state (and the same undo history)', run('snap()')==before7 && run('hist.length')==run('ev.filter(e=>["mark","unmark","guess","flag","unflag","contradiction","abandon","reguess"].includes(e.type)).length')+1);
 // old logs that did overwrite still replay faithfully
 now+=2000; fresh();
 const old={puzzle:run('text'),events:[{type:'load'},{type:'mark',c:15,v:1,ms:1},{type:'guess',c:11,v:2,ms:2},{type:'mark',c:15,v:2,ms:3}]};

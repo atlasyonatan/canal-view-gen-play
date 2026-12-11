@@ -166,6 +166,7 @@ function apply(e){
     case'mark':top.m[e.c]=e.v;break;
     case'unmark':delete top.m[e.c];break;
     case'guess':layers.push({m:{[e.c]:e.v},root:{c:e.c,v:e.v},flags:[],fl:{},pfl:JSON.stringify(layers.map(L=>L.fl))});break;
+    case'reguess':apply({type:'abandon'});apply({type:'guess',c:e.c,v:e.v});break;   // the root cell got the other mark: the old world goes, a new one starts
     case'flag':top.flags.push(e.c);break;
     case'unflag':top.flags.splice(top.flags.indexOf(e.c),1);break;
     case'contradiction':case'abandon':{const L=layers.pop(),par=layers[layers.length-1];
@@ -174,7 +175,7 @@ function apply(e){
 // every action is a "turn"; a flipped-guess ring is shown for one turn only (undo brings it back)
 function commit(q){for(const L of layers)for(const c in L.fl)if(++L.fl[c].age>=1)delete L.fl[c];
   hist=hist.slice(0,hi+1);hist.push(snap());hi++;if(!q){save();draw()}}
-const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon']);
+const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon','reguess']);
 function restore(o){reset(o.puzzle||o.text);
   for(const e of o.events){if(e.type=='undo'||e.type=='redo'){hi+=e.type=='undo'?-1:1;layers=JSON.parse(hist[hi])}else if(MOVES.has(e.type)){apply(e);commit(true)}}
   ev=o.events;const l=ev[ev.length-1];clk={ms:l?l.ms:0,w:Date.now()};done=!!l&&l.type=='finish';pending=flagMode=false;save();draw()}
@@ -185,6 +186,11 @@ function mark(c,v){
   const e0=eff(c);   // a deeper world may not overwrite (or be rooted on) a cell a lower world already marked
   if(e0&&(pending||e0[1]<layers.length-1)){msg('That cell is already marked in a lower world.');return}
   if(pending){pending=false;apply({type:'guess',c,v});log('guess',{c,v});return commit()}
+  const rt=top.root;   // the root IS the world's premise: the same mark again abandons the guess, the other mark restarts it (one undo step)
+  if(rt&&rt.c===c){const d={closed:layers.length-1,root:rt,marks:top.m,flags:top.flags};
+    if(v===rt.v){apply({type:'abandon'});pending=true;log('abandon',d);msg('Guess abandoned. Click a new root cell, or press Esc.')}
+    else{apply({type:'reguess',c,v});log('reguess',{...d,c,v});msg('Guess restarted with the other mark.')}
+    return commit()}
   const t=top.m[c]===v?'unmark':'mark';apply({type:t,c,v});log(t,{c,v});commit()}
 function closeWorld(flip){
   if(layers.length<2)return msg('No open guess to close.');
