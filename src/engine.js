@@ -107,7 +107,7 @@ function sha256(msg) {
 // ---------- puzzle names (same as canalview/naming.py) ----------
 // ENGINE_VERSION: bump it whenever the generator would produce a different puzzle for the same seed and settings
 // (random draws, clue order, acceptance rules). It is written into the [source] property so old puzzles stay traceable.
-const ENGINE_VERSION = 1;
+const ENGINE_VERSION = 2;       // 2: giveaway clues now include a number with only one open direction
 const NAME_VERSION = 1;
 const fmtNum = v => String(Number(Number(v).toPrecision(6)));      // 0.70 -> "0.7", same as Python's format(v, '.6g') in practice
 const WORDS = `acorn amber anchor apple arrow aspen atlas aurora badger bamboo banjo barley basil beacon berry birch
@@ -387,12 +387,18 @@ function clueInterest(rows, cols, cell, value) {
   const onR = r === 0 || r === rows - 1, onC = c === 0 || c === cols - 1;
   return s + (onR && onC ? 1.0 : (onR || onC) ? 0.6 : 0.0);
 }
+// Giveaway ("saturated") clues: the number alone settles every cell the clue looks at. That is so when it needs every
+// reachable cell, or when only one direction has any (the rest are blocked by a number or the edge). A 0 with room
+// around it is not counted.
 function saturatedClues(p) {
   const bad = [];
   for (const { i, n, rays } of p.clueData) {
-    let mx = 0;
-    for (const ray of rays) for (const x of ray) { if (p.clues.has(x)) break; mx++; }
-    if (n >= mx) bad.push(i);
+    let mx = 0, dirs = 0;
+    for (const ray of rays) {
+      let len = 0; while (len < ray.length && !p.clues.has(ray[len])) len++;
+      mx += len; if (len) dirs++;
+    }
+    if (n >= mx || (n > 0 && dirs === 1)) bad.push(i);
   }
   return bad;
 }

@@ -27,7 +27,7 @@ const GOLDEN = ` 4  .  .  .  .  0  .  .  .  1
 10x10-glacier-cypress-banjo
 
 [source]
-generator: canal-view 1
+generator: canal-view 2
 
 [spoiler:generator-params]
 rows: 10

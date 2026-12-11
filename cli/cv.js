@@ -16,7 +16,7 @@ guess depth
   --min-depth N               require at least this many (default 0)
 quality (numbers from 0 to 1)
   --interest-bias B           keep 1s, big numbers and edge clues (default 0)
-  --avoid-saturated           reject a puzzle with a clue that forces all its cells at the start
+  --avoid-saturated           reject a puzzle with a clue whose number alone settles all its cells
   --min-open F                least share of free cells still undecided after plain deduction (default 0)
 canal shape (numbers from 0 to 1)
   --fill-min F  --fill-max F  canal size as a share of the board (default 0.38 and 0.52)
