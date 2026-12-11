@@ -52,7 +52,7 @@ small{color:var(--mute)}
 <input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
-<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Numbers fade when satisfied; nothing else checks your logic.<br>Keys: G guess, C contradiction, F flag cells, Esc cancel, Ctrl+Z undo, Ctrl+Y redo.</small>
+<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Numbers fade when satisfied; nothing else checks your logic. Clicking the root cell of the open guess abandons it; the other mark restarts it.<br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
