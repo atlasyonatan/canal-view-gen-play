@@ -56,7 +56,7 @@ small{color:var(--mute)}
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
-<p><small>Paste rows of numbers, ? and dots (blank), or the generator's JSON. Optional [name], [description] and other [sections] may follow the rows. You can also press Ctrl+V anywhere on the page.</small></p>
+<p><small>Paste rows of numbers, ? and dots (blank), with or without spaces (12 is written (12) without spaces), or the generator's JSON. Optional [name], [description] and other [sections] may follow the rows. You can also press Ctrl+V anywhere on the page.</small></p>
 <textarea id="src" spellcheck="false" placeholder="1 . . 1 . ?&#10;. . 2 . . ."></textarea>
 <div class="row" style="margin-top:8px"><button id="bPaste">Paste from clipboard</button><select id="smp"><option value="">Samples…</option></select><span style="flex:1"></span><button id="bLoad">Load board</button><button id="bCancel">Cancel</button></div>
 <div id="impMsg" style="color:var(--p1);min-height:1.4em;margin-top:6px"></div></dialog>
@@ -86,6 +86,7 @@ small{color:var(--mute)}
 <div class="row" style="margin-top:8px"><button id="bCopy2">Copy</button><button id="bDl">Download .json</button><span style="flex:1"></span><button id="bClose2">Close</button></div></dialog>
 
 <script>
+/*LINK*/
 const $=s=>document.querySelector(s),GAP=300000;
 const SAMPLES={
 "11×11 with ? clues":`3 . . . . 3 . . . . 3
@@ -122,7 +123,6 @@ const elapsed=()=>clk.w?(done?clk.ms:clk.ms+Math.min(Date.now()-clk.w,GAP)):0;
 let cfCb=null;
 function ask(text,ok,cb){$('#cfText').textContent=text;$('#cfOk').textContent=ok;cfCb=cb;$('#cf').showModal()}
 function msg(t){$('#msg').textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>$('#msg').textContent='',3500)}
-const HDR=/^\[(spoiler:)?([a-z][a-z0-9_-]*)\]$/i;   // a whole line like [name] or [spoiler:generator-params]
 function sections(lines){const out=[];let cur=null;
   for(const l of lines){const m=HDR.exec(l.trim());
     if(m){cur={key:m[2].toLowerCase(),spoiler:!!m[1],lines:[]};out.push(cur)}else if(cur)cur.lines.push(l.replace(/\s+$/,''))}
@@ -135,13 +135,12 @@ function parse(s){
   if(s[0]=='{'){const j=JSON.parse(s);rows=j.rows;cols=j.cols;cells=Array(rows*cols).fill(null);
     for(const[r,c,v]of j.clues)cells[r*cols+c]=v;for(const[r,c]of j.unknown||[])cells[r*cols+c]='?';
     if(typeof j.name=='string'&&j.name.trim())props.push({key:'name',spoiler:false,text:j.name.trim()})}
-  else{const all=s.split(/\r?\n/).filter(l=>!l.trim().startsWith('```')),h=all.findIndex(l=>HDR.test(l.trim()));
-    const L=(h<0?all:all.slice(0,h)).map(l=>l.trim()).filter(Boolean).map(l=>l.split(/\s+/));
+  else{const{rows:L,rest}=splitPuzzle(s);      // rows with or without spaces between the cells
     if(!L.length)throw Error('No board rows found.');
     rows=L.length;cols=L[0].length;
     if(L.some(r=>r.length!=cols))throw Error('Rows differ in length: '+L.map(r=>r.length).join(', ')+'.');
     cells=L.flat().map(t=>/^\d+$/.test(t)?+t:t=='?'?'?':null);
-    if(h>=0)props=sections(all.slice(h))}
+    if(rest.length)props=sections(rest)}
   if(rows<2||cols<2||rows*cols>900)throw Error('Board size '+rows+'×'+cols+' is not supported.');
   return{rows,cols,cells,props}}
 // puzzle properties: the name line, and the Info dialog (spoiler sections stay behind a second tap)
@@ -237,7 +236,9 @@ function applyPal(p,store){pal=p;const r=document.documentElement.style;for(let 
 function showPal(){const cs=getComputedStyle(document.documentElement),a=pal||[0,1,2,3,4].map(i=>cs.getPropertyValue('--p'+i).trim());
   $('#palIn').value=a.join(',');$('#sw').innerHTML=a.map(c=>`<i class="sw" style="background:${c}"></i>`).join('')}
 // ---- log / files ----
-const logJSON=()=>JSON.stringify({app:'canal-view-notebook',v:2,rows:P.rows,cols:P.cols,puzzle:text,
+// a link that opens this puzzle (board and properties, not the progress) in this notebook; also written first in the log
+const shareLink=()=>(typeof location=='object'&&location&&location.href?location.href.split('#')[0]:'canal_view_notebook.html')+'#p='+linkEncode(text);
+const logJSON=()=>JSON.stringify({link:shareLink(),app:'canal-view-notebook',v:2,rows:P.rows,cols:P.cols,puzzle:text,
   started:ev.length&&ev[0].w?new Date(ev[0].w).toISOString():null,note:'ms = active solving time (gaps over 5 min are capped); w = wall-clock epoch ms',events:ev});
 async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch{
   const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();
@@ -245,11 +246,12 @@ async function copy(t){try{await navigator.clipboard.writeText(t);return true}ca
 function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([logJSON()],{type:'application/json'}));
   a.download='canal-view-log-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';a.click();URL.revokeObjectURL(a.href)}
 function openImport(t){$('#src').value=t||'';$('#impMsg').textContent='';$('#imp').showModal()}
-// A link from the generator: canal_view_notebook.html#puzzle=<URL-encoded puzzle text> opens Import prefilled (the player still presses Load).
+// A link from the generator or Share puzzle: canal_view_notebook.html#p=<compact puzzle> opens Import prefilled (the player still presses Load).
+// The older #puzzle=<URL-encoded text> still works.
 function fromHash(){
   if(typeof location!='object'||!location||!location.hash)return;      // no location in stub DOMs
-  const m=/^#puzzle=([\s\S]*)$/.exec(location.hash);if(!m)return;
-  let t='';try{t=decodeURIComponent(m[1])}catch{}
+  const m=/^#(p|puzzle)=([\s\S]*)$/.exec(location.hash);if(!m)return;
+  let t='';try{t=m[1]=='p'?boardStyle(linkDecode(m[2]),false):decodeURIComponent(m[2])}catch{}
   try{history.replaceState(null,'',location.pathname+location.search)}catch{try{location.hash=''}catch{}}   // a reload must not reopen the dialog
   try{openImport(t)}catch{}                                              // the box is filled before showModal, which throws if the dialog is already open
   if(!t.trim())$('#impMsg').textContent='The link did not contain a readable puzzle.'}
@@ -310,7 +312,7 @@ function finish(){
   done=true;save();draw();msg('Finished. Save to file or copy the log to share it.')}
 $('#bFin').onclick=()=>{if(done)return;layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
 // Share puzzle: a link to this notebook that opens Import with the loaded puzzle and its properties (the board text as loaded, not the solving log).
-$('#bShare').onclick=async()=>msg(await copy(location.href.split('#')[0]+'#puzzle='+encodeURIComponent(text))?(location.protocol=='file:'?'Puzzle link copied. It points to a local file, so it only opens on this device.':'Puzzle link copied.'):'Copy blocked on this browser.');
+$('#bShare').onclick=async()=>msg(await copy(shareLink())?(location.protocol=='file:'?'Puzzle link copied. It points to a local file, so it only opens on this device.':'Puzzle link copied.'):'Copy blocked on this browser.');
 $('#bLog').onclick=()=>{$('#lgText').value=logJSON();$('#lgInfo').textContent=`${ev.length} events`;$('#lg').showModal()};
 $('#bCopy2').onclick=async()=>{$('#lgInfo').textContent=await copy($('#lgText').value)?'copied':'copy blocked, select the text instead'};
 $('#bDl').onclick=download;$('#bSave').onclick=()=>{download();msg('Saved. Use Load from file to continue later.')};

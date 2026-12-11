@@ -32,6 +32,6 @@ for (const f of FILES) ok(`${f}: nav bar links all four pages and marks its own`
 const play = attrs(page('canal_view_generator.html')).filter(([k, v]) => k === 'href' && /canal_view_notebook\.html/.test(v)).map(x => x[1]);
 ok('the generator links to the notebook as a sibling file (the Play link)', play.length > 0 && play.every(v => v.split(/[?#]/)[0] === 'canal_view_notebook.html') && files.includes('canal_view_notebook.html'));
 const code = page('canal_view_generator.html');
-ok('...and the Play link is rebuilt from that same sibling name in the script', /'canal_view_notebook\.html#puzzle='/.test(code));
+ok('...and the Play link is rebuilt from that same sibling name in the script', /'canal_view_notebook\.html#p='/.test(code));
 
 console.log(fails ? `\n${fails} FAILED` : `\nall site tests passed (${passes})`);

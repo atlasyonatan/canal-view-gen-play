@@ -74,6 +74,7 @@ textarea{width:100%;height:150px;margin-top:6px;font:12px/1.3 ui-monospace,Conso
 /*ENGINE*/
 </script>
 <script>
+/*LINK*/
 const $=s=>document.querySelector(s);
 const PRESETS={
  "10×10 (like C)":{rows:10,cols:10,maxd:'1',mind:1,bias:7,flo:50,fhi:60,sat:true,open:70},
@@ -146,7 +147,7 @@ $('#next').onclick=()=>{if(!last)return;$('#seed').value=String(last.seed+1);sav
 
 const fullText=()=>CV.withProperties(last,{source:$('#osrc').checked,params:$('#opar').checked,report:$('#orep').checked});
 // The text box and the Play link always carry the same text: the link opens canal_view_notebook.html (next to this page) with Import prefilled.
-function setText(){const t=fullText();$('#txt').value=t;$('#play').setAttribute('href','canal_view_notebook.html#puzzle='+encodeURIComponent(t))}
+function setText(){const t=fullText();$('#txt').value=t;$('#play').setAttribute('href','canal_view_notebook.html#p='+linkEncode(t))}
 for(const k of OPTS)$('#'+k).addEventListener('change',()=>{if(last)setText();save()});
 function drawBoard(){
   const r=last,clue=new Map(r.clues),W=Math.min(innerWidth,560)-72,s=Math.max(16,Math.min(44,Math.floor(W/r.cols)));

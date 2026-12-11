@@ -16,7 +16,8 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('default preset is the 10×10 recipe',$('#preset').value.startsWith('10×10')&&$('#rows').value=='10'&&$('#open').value=='70'&&$('#sat').checked&&$('#mind').value=='1');
   ok('result box is hidden before generating',$('#res').hidden===true);
   ok('the Play link lives in the result box, so it is hidden too',$('#play')&&$('#play').closest('#res')===$('#res'));
-  const FRAG=()=>{const h=$('#play').getAttribute('href'),i=h.indexOf('#puzzle=');return i<0?null:decodeURIComponent(h.slice(i+8))};
+  const ENC=t=>w.eval('linkEncode('+JSON.stringify(t)+')');       // the page's own encoder (the format is pinned in test/linktest.js)
+  const FRAG=()=>{const h=$('#play').getAttribute('href'),i=h.indexOf('#p=');return i<0?null:w.eval('boardStyle(linkDecode('+JSON.stringify(h.slice(i+3))+'),false)')};
   // seed 208 reproduces the CLI puzzle
   $('#seed').value='208';$('#go').click();
   ok('buttons switch to running state',$('#go').disabled&&!$('#stop').disabled);
@@ -26,9 +27,9 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('same board as the recorded reference puzzle (golden)',$('#txt').value.startsWith(py+'\n\n[name]\n'));
   const T=()=>$('#txt').value,has=x=>T().includes(x);
   ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 2')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
-  ok('Play link: a relative link to the notebook next to this page, same tab',/^canal_view_notebook\.html#puzzle=/.test($('#play').getAttribute('href'))&&!$('#play').hasAttribute('target')&&$('#play').textContent==='Play');
+  ok('Play link: a relative link to the notebook next to this page, same tab',/^canal_view_notebook\.html#p=/.test($('#play').getAttribute('href'))&&!$('#play').hasAttribute('target')&&$('#play').textContent==='Play');
   ok('Play link carries exactly the text shown (board plus all sections)',FRAG()===T()&&FRAG().startsWith(py+'\n\n[name]\n')&&FRAG().includes('[spoiler:generator-params]'));
-  ok('the fragment is plain URL-encoded text (no raw newlines or spaces in the href)',!/[\s]/.test($('#play').getAttribute('href')));
+  ok('the link is short and has no whitespace: the seed 208 puzzle with all sections fits in 700 characters (it was 1500)',!/[\s]/.test($('#play').getAttribute('href'))&&$('#play').getAttribute('href').length<700&&$('#play').getAttribute('href').startsWith('canal_view_notebook.html#p=4....0...1/...1...4../'));
   ok('all three option boxes start checked',$('#osrc').checked&&$('#opar').checked&&$('#orep').checked);
   ok('board has 100 cells and 17 clue circles',d.querySelectorAll('#board .c').length==100&&d.querySelectorAll('#board .clue').length==17);
   ok('solution is hidden by default',d.querySelectorAll('#board .sh').length==0&&$('#sol').textContent=='Show solution');
@@ -49,10 +50,10 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   tog('osrc',true);tog('opar',true);tog('orep',true);ok('re-checking restores everything',has('[source]')&&has('generator-params')&&has('generator-report')&&FRAG()===T());
   // Share puzzle copies the Play link as an absolute link
   {const n=copied.length;$('#share').click();await sleep(20);
-   ok('Share puzzle copies the Play link, made absolute, with exactly the text shown',copied.length==n+1&&copied[n]==='https://example.org/canal_view_notebook.html#puzzle='+encodeURIComponent(T())&&copied[n]===$('#play').href);
+   ok('Share puzzle copies the Play link, made absolute, with exactly the text shown',copied.length==n+1&&copied[n]==='https://example.org/canal_view_notebook.html#p='+ENC(T())&&copied[n]===$('#play').href);
    ok('...says so, as a normal (not error) status',/^Link copied\./.test($('#status').textContent)&&$('#status').className===''&&!/local file/.test($('#status').textContent));
    tog('opar',false);$('#share').click();await sleep(20);
-   ok('Share follows the option checkboxes like Copy and Play',copied.length==n+2&&copied[n+1]==='https://example.org/canal_view_notebook.html#puzzle='+encodeURIComponent(T())&&!decodeURIComponent(copied[n+1]).includes('generator-params'));
+   ok('Share follows the option checkboxes like Copy and Play',copied.length==n+2&&copied[n+1]==='https://example.org/canal_view_notebook.html#p='+ENC(T())&&!decodeURIComponent(copied[n+1]).includes('generator-params'));
    tog('opar',true);clipFail=true;$('#share').click();await sleep(20);clipFail=false;
    ok('when copying is blocked nothing is copied and the status is an error pointing at the Play button',copied.length==n+2&&/^Copy blocked/.test($('#status').textContent)&&/Play/.test($('#status').textContent)&&$('#status').className==='err');}
   // next seed
@@ -92,7 +93,7 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
     q('#rows').value='5';q('#cols').value='5';q('#maxd').value='1';q('#mind').value='0';q('#open').value='0';q('#sat').checked=false;q('#seed').value='4';q('#go').click();
     ok('(page opened from a local file) generates',await until(()=>!q('#go').disabled)&&!q('#res').hidden&&e2.length==0);
     q('#share').click();await sleep(20);
-    ok('...Share copies a file: link to the sibling notebook and warns that it only opens on this device',c2.length==1&&c2[0].startsWith('file:///tmp/site/canal_view_notebook.html#puzzle=')&&/only opens on this device/.test(q('#status').textContent));
+    ok('...Share copies a file: link to the sibling notebook and warns that it only opens on this device',c2.length==1&&c2[0].startsWith('file:///tmp/site/canal_view_notebook.html#p=')&&/only opens on this device/.test(q('#status').textContent));
     d2.window.close()}
   ok('no script errors during the whole run',errs.length==0);
   console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');if(fails)process.exitCode=1;w.close();
