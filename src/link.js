@@ -11,11 +11,16 @@ function boardStyle(text,compact){const t=text.trim();if(t[0]=='{')return t;
   const cells=rows.map(r=>r.map(x=>/^\d+$/.test(x)?x:x=='?'?'?':'.')),w=Math.max(...cells.flat().map(x=>x.length));
   const b=cells.map(r=>compact?r.map(x=>x.length>1?'('+x+')':x).join(''):r.map(x=>x.padStart(w)).join(' ')).join('\n');
   return rest.length?b+'\n\n'+rest.join('\n'):b}
-// Link form (what follows #p=): compact board, space -> +, line break -> /, and : ? , left readable. A link that would end in
-// punctuation gets a closing / so chat apps do not cut it off there.
-const linkEncode=text=>{const s=encodeURIComponent(boardStyle(text,true)).replace(/%20/g,'+').replace(/%0A/g,'/').replace(/%3A/g,':').replace(/%3F/g,'?').replace(/%2C/g,',');
+// Link form (what follows #p=): compact board, space -> +, line break -> /, and letters, digits and . - _ ! * ' ( ) : ? , left readable.
+// Every other character is written as ~XX per UTF-8 byte (so [name] is ~5Bname~5D). The link holds no % at all: phones and chat apps
+// unescape %25 or escape % again, which broke links; ~ is a character URLs never rewrite. A link that would end in punctuation gets a
+// closing / so chat apps do not cut it off there.
+const linkEncode=text=>{const s=[...boardStyle(text,true)].map(c=>c=='\n'?'/':c==' '?'+':/[A-Za-z0-9.\-_!*'():?,]/.test(c)?c:c=='~'?'~7E':encodeURIComponent(c).replace(/%/g,'~')).join('');
   return /[a-z0-9\/]$/i.test(s)?s:s+'/'};
-// Percent-decoding that never throws. Some phones and chat apps turn %25 back into a bare % when they pass a link on ("80%25/attempts"
-// arrives as "80%/attempts"), which makes decodeURIComponent fail on the whole link. Only well-formed %XX runs are decoded; a stray % stays a %.
+// Percent-decoding that never throws, for the older links (#puzzle=, and #p= before ~XX). Some phones and chat apps turn %25 back into a bare %
+// ("80%25/attempts" arrives as "80%/attempts"), which makes decodeURIComponent fail on the whole link. Only well-formed %XX runs are decoded;
+// a stray % stays a %.
 const percentDecode=s=>s.replace(/(?:%[0-9a-f]{2})+/gi,m=>{try{return decodeURIComponent(m)}catch{return m}});
-const linkDecode=s=>percentDecode(s.replace(/\+/g,'%20').replace(/\//g,'%0A')).replace(/\n+$/,'');
+// Link -> puzzle text. A link with a % is an older one; otherwise ~XX runs are decoded the same way (a stray ~ stays a ~).
+const linkDecode=s=>(s.includes('%')?percentDecode(s.replace(/\+/g,'%20').replace(/\//g,'%0A'))
+  :s.replace(/\+/g,' ').replace(/\//g,'\n').replace(/(?:~[0-9a-f]{2})+/gi,m=>{try{return decodeURIComponent(m.replace(/~/g,'%'))}catch{return m}})).replace(/\n+$/,'');

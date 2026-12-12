@@ -79,24 +79,40 @@ function boot(hash) {                                   // a fresh notebook page
   ok('without any history object the dialog still opens', h2.els['#src'].value === TXT);
 }
 
-// ---- links damaged on the way (phones and chat apps turn %25 back into a bare %): they must still open, not show the error
+// ---- links made by earlier versions (%XX escapes), also damaged on the way: phones and chat apps turn %25 back into a bare %
 {
   const REPORT = '\n\n[spoiler:generator-report]\nopen after plain deduction: 80%\nattempts: 3';
   const T = '. . 3\n. 1 .\n\n[name]\nx-y-z' + REPORT;
-  const good = enc(T), bare = good.replace(/%25/g, '%');
-  ok('(setup) the intact link has %25 and the damaged one a bare % before a /', /80%25\//.test(good) && /80%\//.test(bare));
-  ok('a new link whose %25 arrived as a bare % opens the same puzzle as the intact one', boot('#p=' + bare).box() === boot('#p=' + good).box() && boot('#p=' + bare).box() === h0.run('boardStyle(' + J(T) + ',false)'));
-  ok('...and shows no error', boot('#p=' + bare).msg() === '');
-  const oldBare = '#puzzle=' + encodeURIComponent(T).replace(/%25/g, '%');   // 80%%0A attempts
-  ok('an old link with a bare % before %0A opens, with the text intact', /80%%0A/.test(oldBare) && boot(oldBare).box() === T && boot(oldBare).msg() === '');
-  ok('a % at the very end of a link, and a % before two hex-looking letters in a damaged link, do not throw', boot('#p=..1/..%').shown() === 1 && boot('#puzzle=1%20.%').box() === '1 .%');
+  const legacy = t => encodeURIComponent(h0.run('boardStyle(' + J(t) + ',true)')).replace(/%20/g, '+').replace(/%0A/g, '/').replace(/%3A/g, ':').replace(/%3F/g, '?').replace(/%2C/g, ',');   // the encoder before ~XX
+  const good = legacy(T), bare = good.replace(/%25/g, '%');
+  const want = h0.run('boardStyle(' + J(T) + ',false)');
+  ok('(setup) the intact old link has %25 and the damaged one a bare % before a /', /80%25\//.test(good) && /80%\//.test(bare));
+  ok('an old-style #p= link opens the puzzle', boot('#p=' + good).box() === want);
+  ok('...also when its %25 arrived as a bare %, without an error', boot('#p=' + bare).box() === want && boot('#p=' + bare).msg() === '');
+  const oldBare = '#puzzle=' + encodeURIComponent(T).replace(/%25/g, '%');   // 80%%0Aattempts
+  ok('an old #puzzle= link with a bare % before %0A opens, with the text intact', /80%%0A/.test(oldBare) && boot(oldBare).box() === T && boot(oldBare).msg() === '');
+  ok('a % at the very end of an old link does not throw', boot('#p=..1/..%').shown() === 1 && boot('#puzzle=1%20.%').box() === '1 .%');
   ok('well-formed escapes next to a stray % still decode (unicode, %0A, %20)', boot('#puzzle=%C3%BC%20%25x%0A%').box() === 'ü %x\n%');
+}
+
+// ---- links made now hold no % at all (a phone cannot unescape or re-escape what is not there), other characters are ~XX
+{
+  const T = '. . 3\n. 1 .\n\n[name]\nx-y-z\n\n[description]\n100% fun + more & "q" # a?b=c, a/b ~ ½ ü é 3+4\n\n[spoiler:generator-report]\nopen after plain deduction: 80%\nattempts: 3';
+  const e = enc(T);
+  ok('no % in the link, whatever the text holds', !e.includes('%') && e.includes('~25') && e.includes('~5Bname~5D'));
+  ok('only characters that survive any app are used: letters, digits, + / ~ and . - _ ! * \' ( ) : ? ,', /^[A-Za-z0-9.\-_!*'():?,+\/~]*$/.test(e));
+  ok('the text comes back exactly, ~ % + / & # = quotes and unicode included', boot('#p=' + e).box() === h0.run('boardStyle(' + J(T) + ',false)') && boot('#p=' + e).msg() === '');
+  ok('golden: ~ itself is ~7E, % is ~25, a slash in the text is ~2F, ü is ~C3~BC', enc('. 1\n. 2\n\n[x]\n~%/ü') === '.1/.2//~5Bx~5D/~7E~25~2F~C3~BC');
+  ok('a stray ~ and a ~ before non-hex letters are left as they are', boot('#p=.1/.2//~5Bx~5D/a~b~zz~').box() === '. 1\n. 2\n\n[x]\na~b~zz~');
+  ok('a ~ run that is not valid UTF-8 does not throw and is left as written', boot('#p=.1/.2//~5Bx~5D/~C3~28').shown() === 1);
+  const share = boot('').run('(()=>{text=' + J(T) + ';return shareLink()})()');
+  ok('the notebook\'s Share link holds no % either and opens the same puzzle', !share.split('#')[1].includes('%') && boot('#' + share.split('#')[1]).box() === h0.run('boardStyle(' + J(T) + ',false)'));
 }
 
 // ---- the link format itself (pinned, independent of the page's encoder)
 {
   const SMALL = '. . 3 5\n. 12 . .\n\n[name]\nx-y-z';
-  ok('golden: compact board, + for a space, / for a line break, (12) for two digits, [ ] encoded, : kept', enc(SMALL) === '..35/.(12)../' + '/%5Bname%5D/x-y-z');
+  ok('golden: compact board, + for a space, / for a line break, (12) for two digits, [ ] as ~5B ~5D, : kept', enc(SMALL) === '..35/.(12)../' + '/~5Bname~5D/x-y-z');
   ok('...no spaces, no percent-encoded spaces or line breaks anywhere', !/%20|%0A|\s/.test(enc(TXT)) && !/\s/.test(enc(TXT)));
   ok('a board-only link that would end in a dot gets a closing / (chat apps cut a link at trailing punctuation)', enc('. 1\n. .') === '.1/../' && enc('. 1\n. 2') === '.1/.2' && enc('. 1\n. ?') === '.1/.?/');
   ok('the shorter link round-trips: the Import box gets the board spaced and aligned again, sections untouched', boot(link(SMALL)).box() === ' .  .  3  5\n . 12  .  .\n\n[name]\nx-y-z');
