@@ -251,7 +251,7 @@ function openImport(t){$('#src').value=t||'';$('#impMsg').textContent='';$('#imp
 function fromHash(){
   if(typeof location!='object'||!location||!location.hash)return;      // no location in stub DOMs
   const m=/^#(p|puzzle)=([\s\S]*)$/.exec(location.hash);if(!m)return;
-  let t='';try{t=m[1]=='p'?boardStyle(linkDecode(m[2]),false):decodeURIComponent(m[2])}catch{}
+  let t='';try{t=m[1]=='p'?boardStyle(linkDecode(m[2]),false):percentDecode(m[2])}catch{}
   try{history.replaceState(null,'',location.pathname+location.search)}catch{try{location.hash=''}catch{}}   // a reload must not reopen the dialog
   try{openImport(t)}catch{}                                              // the box is filled before showModal, which throws if the dialog is already open
   if(!t.trim())$('#impMsg').textContent='The link did not contain a readable puzzle.'}

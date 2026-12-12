@@ -15,4 +15,7 @@ function boardStyle(text,compact){const t=text.trim();if(t[0]=='{')return t;
 // punctuation gets a closing / so chat apps do not cut it off there.
 const linkEncode=text=>{const s=encodeURIComponent(boardStyle(text,true)).replace(/%20/g,'+').replace(/%0A/g,'/').replace(/%3A/g,':').replace(/%3F/g,'?').replace(/%2C/g,',');
   return /[a-z0-9\/]$/i.test(s)?s:s+'/'};
-const linkDecode=s=>decodeURIComponent(s.replace(/\+/g,'%20').replace(/\//g,'%0A')).replace(/\n+$/,'');
+// Percent-decoding that never throws. Some phones and chat apps turn %25 back into a bare % when they pass a link on ("80%25/attempts"
+// arrives as "80%/attempts"), which makes decodeURIComponent fail on the whole link. Only well-formed %XX runs are decoded; a stray % stays a %.
+const percentDecode=s=>s.replace(/(?:%[0-9a-f]{2})+/gi,m=>{try{return decodeURIComponent(m)}catch{return m}});
+const linkDecode=s=>percentDecode(s.replace(/\+/g,'%20').replace(/\//g,'%0A')).replace(/\n+$/,'');

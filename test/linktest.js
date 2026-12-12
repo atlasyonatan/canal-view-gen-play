@@ -44,7 +44,7 @@ function boot(hash) {                                   // a fresh notebook page
 // ---- unreadable and unrelated fragments
 {
   const bad = boot('#puzzle=%E0%A4%A');
-  ok('a broken URL encoding opens Import empty with a message and does not throw', bad.shown() === 1 && bad.box() === '' && bad.msg() === 'The link did not contain a readable puzzle.');
+  ok('a broken URL encoding does not throw: Import opens with what could be read, and Load says what is wrong', bad.shown() === 1 && bad.box() === '%E0%A4%A' && bad.msg() === '' && (bad.h.els['#bLoad'].onclick(), bad.msg() !== '') && bad.run('P.rows') === 11);
   const empty = boot('#puzzle=');
   ok('an empty puzzle opens Import empty with the same message', empty.shown() === 1 && empty.box() === '' && empty.msg() === 'The link did not contain a readable puzzle.');
   const blank = boot(link('  \n '));
@@ -77,6 +77,20 @@ function boot(hash) {                                   // a fresh notebook page
   ok('when replaceState fails the fragment is cleared through location.hash instead, and the dialog still opens', loc.hash === '' && h.els['#src'].value === TXT && h.shown['#imp'] === 1);
   const h2 = make({ location: { hash: link(TXT), pathname: '/x.html', search: '' } });
   ok('without any history object the dialog still opens', h2.els['#src'].value === TXT);
+}
+
+// ---- links damaged on the way (phones and chat apps turn %25 back into a bare %): they must still open, not show the error
+{
+  const REPORT = '\n\n[spoiler:generator-report]\nopen after plain deduction: 80%\nattempts: 3';
+  const T = '. . 3\n. 1 .\n\n[name]\nx-y-z' + REPORT;
+  const good = enc(T), bare = good.replace(/%25/g, '%');
+  ok('(setup) the intact link has %25 and the damaged one a bare % before a /', /80%25\//.test(good) && /80%\//.test(bare));
+  ok('a new link whose %25 arrived as a bare % opens the same puzzle as the intact one', boot('#p=' + bare).box() === boot('#p=' + good).box() && boot('#p=' + bare).box() === h0.run('boardStyle(' + J(T) + ',false)'));
+  ok('...and shows no error', boot('#p=' + bare).msg() === '');
+  const oldBare = '#puzzle=' + encodeURIComponent(T).replace(/%25/g, '%');   // 80%%0A attempts
+  ok('an old link with a bare % before %0A opens, with the text intact', /80%%0A/.test(oldBare) && boot(oldBare).box() === T && boot(oldBare).msg() === '');
+  ok('a % at the very end of a link, and a % before two hex-looking letters in a damaged link, do not throw', boot('#p=..1/..%').shown() === 1 && boot('#puzzle=1%20.%').box() === '1 .%');
+  ok('well-formed escapes next to a stray % still decode (unicode, %0A, %20)', boot('#puzzle=%C3%BC%20%25x%0A%').box() === 'ü %x\n%');
 }
 
 // ---- the link format itself (pinned, independent of the page's encoder)
