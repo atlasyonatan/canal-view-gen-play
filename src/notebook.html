@@ -52,7 +52,7 @@ small{color:var(--mute)}
 <input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
-<small><span id="mHelp">Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it.</span> Numbers fade when satisfied; nothing else checks your logic. <span id="rHelp">Clicking the root cell of the open guess abandons it; the other mark restarts it.</span><br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
+<small><b id="mName">Marking (direct):</b> <span id="mHelp">Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark restarts it.</span><br>Numbers fade when satisfied; nothing else checks your logic.<br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
@@ -265,13 +265,11 @@ let lastTouch=0,down=null,pend=null,scheme='direct';
 // cycle() only picks the mark and hands it to mark(), so the log, undo and the guess root rules are the same in both schemes
 // (on the root cell the cycle reads: shaded -> restart unshaded -> abandon). No waiting, so no ripple.
 const cycle=c=>mark(c,layers[layers.length-1].m[c]?2:1);
-const HELP={direct:['Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it.',
-    'Clicking the root cell of the open guess abandons it; the other mark restarts it.'],
-  cycle:['Each click or tap steps a cell from unmarked to shaded to unshaded and back to unmarked. Right click does nothing.',
-    'Clicking a shaded root cell of the open guess restarts the guess unshaded; clicking an unshaded root abandons it.']};
+const HELP={direct:'Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark restarts it.',
+  cycle:'Each click or tap steps a cell from unmarked to shaded to unshaded and back to unmarked. Right click does nothing. Clicking a shaded root cell of the open guess restarts the guess unshaded; clicking an unshaded root abandons it.'};
 function setScheme(s,store){commitPend();scheme=s=='cycle'?'cycle':'direct';
   if(store)try{localStorage.setItem('cvn-scheme',scheme)}catch{}
-  $('#bScheme').textContent='Marking: '+scheme;$('#mHelp').textContent=HELP[scheme][0];$('#rHelp').textContent=HELP[scheme][1];
+  $('#bScheme').textContent='Marking: '+scheme;$('#mName').textContent='Marking ('+scheme+'):';$('#mHelp').textContent=HELP[scheme];
   if(P)draw()}
 // Touch (direct scheme): a tap waits up to DT ms for a second touch on the same cell. No second touch: shaded.
 // Second touch: unshaded (the shaded mark is never drawn). A ripple acknowledges the tap at once.
@@ -344,8 +342,7 @@ $('#fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
     if(ev.length>1)ask('Replace the current session with the file?','Replace',go);else go()}
   catch(x){msg('Could not load that file: '+x.message)}};
 $('#bReset').onclick=()=>ask('Clear everything? The board goes back to the initial puzzle and the marks, log and timer are reset. This cannot be undone.','Clear',()=>load(text));
-$('#bScheme').onclick=()=>{setScheme(scheme=='cycle'?'direct':'cycle',true);
-  msg(scheme=='cycle'?'Marking: cycle. Each click or tap goes unmarked, shaded, unshaded, unmarked. Right click does nothing.':'Marking: direct. Left click or tap shades; right click or double-tap marks unshaded.')};
+$('#bScheme').onclick=()=>setScheme(scheme=='cycle'?'direct':'cycle',true);   // the Marking section of the help text shows what changed
 $('#bPen').onclick=()=>{showPal();$('#pMsg').textContent='';$('#pn').showModal()};
 $('#pClose').onclick=()=>$('#pn').close();
 $('#pre').onchange=e=>{const v=PRESETS[e.target.value];e.target.value='';applyPal(v?parsePal(v):null,true)};

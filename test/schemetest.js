@@ -27,11 +27,13 @@ boot(storage);
 ok('the default scheme is direct', run('scheme') === 'direct' && text('#bScheme') === 'Marking: direct');
 fresh(); click(15, 0); ok('direct: left click shades', val(15) === 1);
 click(16, 2); ok('direct: right click marks unshaded', val(16) === 2);
-ok('direct help text names double-tap', /double-tap/.test(text('#mHelp')) && /abandons/.test(text('#rHelp')));
+ok('direct help text has a Marking section: double-tap and the root rule', text('#mName') === 'Marking (direct):' && /double-tap/.test(text('#mHelp')) && /abandons/.test(text('#mHelp')));
+run('(()=>{const o=msg;globalThis.__msgs=[];msg=t=>{__msgs.push(t);o(t)}})()');   // records toasts
 btn();
+ok('swapping shows no message: the help text already says it', run('__msgs.filter(m=>/^Marking/.test(m)).length') === 0);
 ok('the button switches to cycle', run('scheme') === 'cycle' && text('#bScheme') === 'Marking: cycle');
 ok('...and saves it on this device', storage['cvn-scheme'] === 'cycle');
-ok('cycle help text describes the cycle', /unmarked to shaded to unshaded/.test(text('#mHelp')) && /Right click does nothing/.test(text('#mHelp')) && /unshaded/.test(text('#rHelp')));
+ok('the Marking section is updated: name, the cycle, right click, the root rule', text('#mName') === 'Marking (cycle):' && /unmarked to shaded to unshaded/.test(text('#mHelp')) && /Right click does nothing/.test(text('#mHelp')) && /restarts the guess unshaded/.test(text('#mHelp')));
 ok('the scheme is not in the log', !/cycle|scheme/.test(run('logJSON()')));
 
 console.log('--- cycle with the mouse');
@@ -95,7 +97,7 @@ ok('contradiction still writes the opposite of the root below', run('layers.leng
 console.log('--- back to direct');
 fresh(); btn();
 ok('the button switches back', run('scheme') === 'direct' && storage['cvn-scheme'] === 'direct' && text('#bScheme') === 'Marking: direct');
-ok('...and restores the direct help text', /double-tap/.test(text('#mHelp')) && /abandons it; the other mark restarts/.test(text('#rHelp')));
+ok('...and restores the direct Marking section', text('#mName') === 'Marking (direct):' && /double-tap/.test(text('#mHelp')) && /abandons it; the other mark restarts/.test(text('#mHelp')) && run('__msgs.filter(m=>/^Marking/.test(m)).length') === 0);
 click(15, 0); click(16, 2); ok('direct again: left shades, right unshades', val(15) === 1 && val(16) === 2);
 click(16, 2); ok('direct again: the same mark clears', val(16) === null);
 fresh(); tap(15); ok('direct again: a tap waits for a possible second tap', val(15) === null);
@@ -105,7 +107,7 @@ btn(); fresh(); tap(15); tap(15); ok('cycle -> two taps: shaded then unshaded', 
 
 console.log('--- the saved setting');
 storage = { 'cvn-scheme': 'cycle' }; boot(storage);
-ok('a saved cycle is used on the next visit', run('scheme') === 'cycle' && text('#bScheme') === 'Marking: cycle' && /unmarked to shaded/.test(text('#mHelp')));
+ok('a saved cycle is used on the next visit', run('scheme') === 'cycle' && text('#bScheme') === 'Marking: cycle' && /unmarked to shaded/.test(text('#mHelp')) && text('#mName') === 'Marking (cycle):');
 fresh(); tap(15); ok('...and it works at once', val(15) === 1);
 storage = { 'cvn-scheme': 'direct' }; boot(storage); ok('a saved direct is used', run('scheme') === 'direct');
 storage = { 'cvn-scheme': 'banana' }; boot(storage); ok('an unknown value means direct', run('scheme') === 'direct');
