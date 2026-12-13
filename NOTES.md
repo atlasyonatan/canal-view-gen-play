@@ -49,7 +49,7 @@ Shade empty cells: shaded cells form ONE orthogonally connected group, clue cell
 
 ## Files
 - Notebook buttons are grouped: Solve, Puzzle, Save and log. The status box stays below them so its height never moves a button. Keys: G, C, F, Esc (switches off Guess/Flag mode; does not close an open guess), Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z.
-- Notebook: a number fades when satisfied (exact count and all four views closed; guess marks count; `?` never). No error colour, on purpose (may revisit).
+- Notebook: a number fades when the shaded cells it sees add up to exactly its number; an unmarked cell counts as unshaded and ends the view, so the player is never made to place dots just to see a fade (guess marks count; `?` never; a 0 with nothing shaded around it fades from the start). No error colour, on purpose (may revisit).
 - `src/nav.html`: slim top bar on every page, same browser tab. The notebook autosaves; the generator keeps its last puzzle (`cvg-last`).
 - `src/rules.html` -> `build/canal_view_rules.html`: rules with example boards (`test/rulestest.js` checks them). Game rules only; notebook usage help belongs in the notebook. Reached from the nav bar and the index (not logged). The README repeats the text by hand (no sync test, on purpose).
 - `src/link.js`: puzzle text <-> link (compact board, `linkEncode`/`linkDecode`, the section header regexp `HDR`); pasted into the notebook and the generator by `tools/build.js` (marker `/*LINK*/`), like `shared.css`.

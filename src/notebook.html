@@ -197,10 +197,11 @@ function closeWorld(flip){
   apply({type:t});flagMode=false;pending=!flip;log(t,d);commit()}
 function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;layers=JSON.parse(hist[hi]);pending=false;log(d<0?'undo':'redo');save();draw()}
 function eff(c){for(let i=layers.length-1;i>=0;i--){const v=layers[i].m[c];if(v)return[v,i]}return null}
-// satisfied: sees exactly its number AND every direction ends at a dot, a number or the edge (guess marks count)
+// satisfied: the shaded run it sees adds up to exactly its number (guess marks count). An unmarked cell
+// counts as unshaded, so players are never forced to place dots just to see a number fade.
 function satisfied(c){const k=P.cells[c],R=P.rows,C=P.cols;if(typeof k!='number')return false;let n=0;
   for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=(c/C|0)+dr,x=c%C+dc;r>=0&&r<R&&x>=0&&x<C&&P.cells[r*C+x]===null;r+=dr,x+=dc){
-    const v=(eff(r*C+x)||[0])[0];if(v==2)break;if(v!=1)return false;n++}
+    if((eff(r*C+x)||[0])[0]!=1)break;n++}
   return n==k}
 function draw(){
   const g=$('#grid'),top=layers[layers.length-1],vw=document.documentElement.clientWidth||innerWidth,W=innerWidth>1000?vw-32-48-300:vw-32;
