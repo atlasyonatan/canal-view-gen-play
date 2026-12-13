@@ -47,12 +47,12 @@ small{color:var(--mute)}
 <div class="row"><button id="bUndo">Undo</button><button id="bRedo">Redo</button></div>
 <div class="row"><button id="bGuess">Guess</button><button id="bClose">Contradiction</button><button id="bAb">Abandon world</button></div>
 <div class="row"><button id="bFlag">Flag cells</button><button id="bNote">Note</button><button id="bFin">Finish</button></div></section>
-<section><h2>Puzzle</h2><div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bReset">Clear</button><button id="bPen">Pen colors</button></div></section>
+<section><h2>Puzzle</h2><div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bReset">Clear</button><button id="bPen">Pen colors</button><button id="bScheme">Marking: direct</button></div></section>
 <section><h2>Save and log</h2><div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bLog">View log</button></div></section>
 <input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
-<small>Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Numbers fade when satisfied; nothing else checks your logic. Clicking the root cell of the open guess abandons it; the other mark restarts it.<br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
+<small><span id="mHelp">Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it.</span> Numbers fade when satisfied; nothing else checks your logic. <span id="rHelp">Clicking the root cell of the open guess abandons it; the other mark restarts it.</span><br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
@@ -220,7 +220,8 @@ function draw(){
   g.innerHTML=h;
   const d=layers.length-1;
   let s=`<b>Pen: <span style="color:var(--p${d%PN})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
-  if(pending)s+=TOUCH?'<br>Tap the root cell: tap = shaded, double-tap = unshaded.':'<br>Click the root cell: left = shaded, right = unshaded.';
+  if(pending)s+=scheme=='cycle'?(TOUCH?'<br>Tap the root cell: it starts shaded, tap again for unshaded.':'<br>Click the root cell: it starts shaded, click again for unshaded.')
+    :TOUCH?'<br>Tap the root cell: tap = shaded, double-tap = unshaded.':'<br>Click the root cell: left = shaded, right = unshaded.';
   else if(flagMode)s+='<br>Flag mode: click any cells in the contradiction, numbered ones too.';
   layers.forEach((L,i)=>{if(i)s+=`<div class="w"><i style="background:var(--p${i%PN})"></i>world ${i}: root (${Math.floor(L.root.c/P.cols)+1},${L.root.c%P.cols+1}) ${L.root.v==1?'shaded':'unshaded'}, ${Object.keys(L.m).length} marks, ${L.flags.length} flags</div>`});
   $('#status').innerHTML=s;
@@ -257,8 +258,22 @@ function fromHash(){
   try{openImport(t)}catch{}                                              // the box is filled before showModal, which throws if the dialog is already open
   if(!t.trim())$('#impMsg').textContent='The link did not contain a readable puzzle.'}
 const g=$('#grid'),TOUCH=typeof matchMedia=='function'&&matchMedia('(pointer:coarse)').matches,DT=200;
-let lastTouch=0,down=null,pend=null;
-// Touch: a tap waits up to DT ms for a second touch on the same cell. No second touch: shaded.
+let lastTouch=0,down=null,pend=null,scheme='direct';
+// Marking scheme (a per-device setting, saved in localStorage, not in the log):
+//   direct: each mark has its own gesture (left / right click; tap / double-tap, see below)
+//   cycle:  every left click or tap steps the cell unmarked -> shaded -> unshaded -> unmarked; right click does nothing.
+// cycle() only picks the mark and hands it to mark(), so the log, undo and the guess root rules are the same in both schemes
+// (on the root cell the cycle reads: shaded -> restart unshaded -> abandon). No waiting, so no ripple.
+const cycle=c=>mark(c,layers[layers.length-1].m[c]?2:1);
+const HELP={direct:['Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it.',
+    'Clicking the root cell of the open guess abandons it; the other mark restarts it.'],
+  cycle:['Each click or tap steps a cell from unmarked to shaded to unshaded and back to unmarked. Right click does nothing.',
+    'Clicking a shaded root cell of the open guess restarts the guess unshaded; clicking an unshaded root abandons it.']};
+function setScheme(s,store){commitPend();scheme=s=='cycle'?'cycle':'direct';
+  if(store)try{localStorage.setItem('cvn-scheme',scheme)}catch{}
+  $('#bScheme').textContent='Marking: '+scheme;$('#mHelp').textContent=HELP[scheme][0];$('#rHelp').textContent=HELP[scheme][1];
+  if(P)draw()}
+// Touch (direct scheme): a tap waits up to DT ms for a second touch on the same cell. No second touch: shaded.
 // Second touch: unshaded (the shaded mark is never drawn). A ripple acknowledges the tap at once.
 function ripple(c){const el=g.querySelector('[data-c="'+c+'"]');if(el&&el.classList){el.classList.add('tp');setTimeout(()=>el.classList.remove('tp'),320)}}
 function commitPend(){if(pend){clearTimeout(pend.timer);const c=pend.c;pend=null;mark(c,1)}}
@@ -269,13 +284,17 @@ g.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const t=e
 g.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'||!down||down.id!==e.pointerId)return;
   const d=down;down=null;lastTouch=Date.now();
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>=12||lastTouch-d.t>=400){commitPend();return}   // swipe or long press: not a tap
-  e.preventDefault();ripple(d.c);
+  e.preventDefault();
+  if(scheme=='cycle'){cycle(d.c);return}
+  ripple(d.c);
   if(flagMode){commitPend();mark(d.c,1);return}
   if(pend&&pend.c===d.c){pend=null;mark(d.c,2);ripple(d.c);return}   // double tap (the redraw replaced the cell, so ripple again)
   commitPend();
   pend={c:d.c,timer:setTimeout(()=>{pend=null;mark(d.c,1)},DT)}});
 g.addEventListener('pointercancel',()=>{down=null;commitPend()});
-g.addEventListener('mousedown',e=>{if(Date.now()-lastTouch<500)return;const t=e.target.closest('.c');if(!t||e.button==1||e.button>2)return;e.preventDefault();mark(+t.dataset.c,e.button==2?2:1)});
+g.addEventListener('mousedown',e=>{if(Date.now()-lastTouch<500)return;const t=e.target.closest('.c');if(!t||e.button==1||e.button>2)return;e.preventDefault();
+  if(scheme=='cycle'){if(e.button==0)cycle(+t.dataset.c);return}   // right click does nothing
+  mark(+t.dataset.c,e.button==2?2:1)});
 $('#bImp').onclick=()=>openImport();$('#bCancel').onclick=()=>$('#imp').close();
 $('#cfOk').onclick=()=>{$('#cf').close();const f=cfCb;cfCb=null;if(f)f()};$('#cfNo').onclick=()=>{$('#cf').close();cfCb=null};
 $('#bPaste').onclick=()=>navigator.clipboard.readText().then(t=>$('#src').value=t).catch(()=>$('#impMsg').textContent='Clipboard blocked: press Ctrl+V inside the box.');
@@ -325,6 +344,8 @@ $('#fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
     if(ev.length>1)ask('Replace the current session with the file?','Replace',go);else go()}
   catch(x){msg('Could not load that file: '+x.message)}};
 $('#bReset').onclick=()=>ask('Clear everything? The board goes back to the initial puzzle and the marks, log and timer are reset. This cannot be undone.','Clear',()=>load(text));
+$('#bScheme').onclick=()=>{setScheme(scheme=='cycle'?'direct':'cycle',true);
+  msg(scheme=='cycle'?'Marking: cycle. Each click or tap goes unmarked, shaded, unshaded, unmarked. Right click does nothing.':'Marking: direct. Left click or tap shades; right click or double-tap marks unshaded.')};
 $('#bPen').onclick=()=>{showPal();$('#pMsg').textContent='';$('#pn').showModal()};
 $('#pClose').onclick=()=>$('#pn').close();
 $('#pre').onchange=e=>{const v=PRESETS[e.target.value];e.target.value='';applyPal(v?parsePal(v):null,true)};
@@ -338,6 +359,7 @@ addEventListener('keydown',e=>{if(['TEXTAREA','SELECT','INPUT'].includes(e.targe
 addEventListener('resize',()=>P&&draw());
 setInterval(()=>{const s=Math.floor(elapsed()/1000);$('#timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},1000);
 try{const p=JSON.parse(localStorage.getItem('cvn-pal')||'null');if(p)applyPal(p)}catch{}
+try{setScheme(localStorage.getItem('cvn-scheme'))}catch{}
 try{const sv=JSON.parse(localStorage.getItem('cvn')||'null');if(sv)restore({puzzle:sv.text,events:sv.ev});else load(SAMPLES["11×11 with ? clues"])}
 catch{load(SAMPLES["11×11 with ? clues"])}
 addEventListener('hashchange',fromHash);fromHash();
