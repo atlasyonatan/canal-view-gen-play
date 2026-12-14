@@ -52,7 +52,7 @@ small{color:var(--mute)}
 <input type="file" id="fi" accept=".json,application/json" hidden>
 <div class="box" id="status"></div>
 <div id="msg"></div>
-<small><b id="mName">Marking (direct):</b> <span id="mHelp">Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark restarts it.</span><br>Numbers fade when satisfied; nothing else checks your logic.<br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
+<small><b id="mName">Marking (direct):</b> <span id="mHelp">Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark overrides it. While its world holds other marks or flags the root is locked (clear them, or use Abandon).</span><br>Numbers fade when satisfied; nothing else checks your logic.<br>Keys: G guess, C contradiction, F flag cells, Esc leaves Guess or Flag mode (it does not close an open guess), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo.</small>
 </aside></div>
 
 <dialog id="imp"><b>Import board</b>
@@ -165,7 +165,8 @@ function apply(e){
     case'mark':top.m[e.c]=e.v;break;
     case'unmark':delete top.m[e.c];break;
     case'guess':layers.push({m:{[e.c]:e.v},root:{c:e.c,v:e.v},flags:[],fl:{},pfl:JSON.stringify(layers.map(L=>L.fl))});break;
-    case'reguess':apply({type:'abandon'});apply({type:'guess',c:e.c,v:e.v});break;   // the root cell got the other mark: the old world goes, a new one starts
+    case'reroot':top.m[e.c]=e.v;top.root={c:e.c,v:e.v};break;   // a bare world's root got the other mark: same world, new premise (a new object, the log keeps the old one)
+    case'reguess':apply({type:'abandon'});apply({type:'guess',c:e.c,v:e.v});break;   // old logs only (no longer written): the old world went, a new one started
     case'flag':top.flags.push(e.c);break;
     case'unflag':top.flags.splice(top.flags.indexOf(e.c),1);break;
     case'contradiction':case'abandon':{const L=layers.pop(),par=layers[layers.length-1];
@@ -174,7 +175,7 @@ function apply(e){
 // every action is a "turn"; a flipped-guess ring is shown for one turn only (undo brings it back)
 function commit(q){for(const L of layers)for(const c in L.fl)if(++L.fl[c].age>=1)delete L.fl[c];
   hist=hist.slice(0,hi+1);hist.push(snap());hi++;if(!q){save();draw()}}
-const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon','reguess']);
+const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon','reguess','reroot']);
 function restore(o){reset(o.puzzle||o.text);
   for(const e of o.events){if(e.type=='undo'||e.type=='redo'){hi+=e.type=='undo'?-1:1;layers=JSON.parse(hist[hi])}else if(MOVES.has(e.type)){apply(e);commit(true)}}
   ev=o.events;const l=ev[ev.length-1];clk={ms:l?l.ms:0,w:Date.now()};done=!!l&&l.type=='finish';pending=flagMode=false;save();draw()}
@@ -185,10 +186,11 @@ function mark(c,v){
   const e0=eff(c);   // a deeper world may not overwrite (or be rooted on) a cell a lower world already marked
   if(e0&&(pending||e0[1]<layers.length-1)){msg('That cell is already marked in a lower world.');return}
   if(pending){pending=false;apply({type:'guess',c,v});log('guess',{c,v});return commit()}
-  const rt=top.root;   // the root IS the world's premise: the same mark again abandons the guess, the other mark restarts it (one undo step)
-  if(rt&&rt.c===c){const d={closed:layers.length-1,root:rt,marks:top.m,flags:top.flags};
-    if(v===rt.v){apply({type:'abandon'});pending=true;log('abandon',d);msg('Guess abandoned. Click a new root cell, or press Esc.')}
-    else{apply({type:'reguess',c,v});log('reguess',{...d,c,v});msg('Guess restarted with the other mark.')}
+  const rt=top.root;   // the root IS the world's premise. A bare world (only its root mark, no flags): the same mark again abandons it, the other mark overrides the root (one undo step).
+  if(rt&&rt.c===c){   // A world with more marks or flags keeps its root locked.
+    if(Object.keys(top.m).length>1||top.flags.length){msg('The root is locked while its world has other marks or flags. Clear them, or use Abandon.');return}
+    if(v===rt.v){const d={closed:layers.length-1,root:rt,marks:top.m,flags:top.flags};apply({type:'abandon'});pending=true;log('abandon',d);msg('Guess abandoned. Click a new root cell, or press Esc.')}
+    else{apply({type:'reroot',c,v});log('reroot',{c,v,root:rt})}
     return commit()}
   const t=top.m[c]===v?'unmark':'mark';apply({type:t,c,v});log(t,{c,v});commit()}
 function closeWorld(flip){
@@ -265,8 +267,8 @@ let lastTouch=0,down=null,pend=null,scheme='direct';
 // cycle() only picks the mark and hands it to mark(), so the log, undo and the guess root rules are the same in both schemes
 // (on the root cell the cycle reads: shaded -> restart unshaded -> abandon). No waiting, so no ripple.
 const cycle=c=>mark(c,layers[layers.length-1].m[c]?2:1);
-const HELP={direct:'Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark restarts it.',
-  cycle:'Each click or tap steps a cell from unmarked to shaded to unshaded and back to unmarked. Right click does nothing. Clicking a shaded root cell of the open guess restarts the guess unshaded; clicking an unshaded root abandons it.'};
+const HELP={direct:'Mouse: left click shades, right click marks unshaded. Touch: tap shades, double-tap marks unshaded. Repeating the same mark clears the cell; the other mark replaces it. Clicking the root cell of the open guess abandons it; the other mark overrides it. While its world holds other marks or flags the root is locked (clear them, or use Abandon).',
+  cycle:'Each click or tap steps a cell from unmarked to shaded to unshaded and back to unmarked. Right click does nothing. Clicking a shaded root cell of the open guess makes it unshaded; clicking an unshaded root abandons it. While its world holds other marks or flags the root is locked (clear them, or use Abandon).'};
 function setScheme(s,store){commitPend();scheme=s=='cycle'?'cycle':'direct';
   if(store)try{localStorage.setItem('cvn-scheme',scheme)}catch{}
   $('#bScheme').textContent='Marking: '+scheme;$('#mName').textContent='Marking ('+scheme+'):';$('#mHelp').textContent=HELP[scheme];

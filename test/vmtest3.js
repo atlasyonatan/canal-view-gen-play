@@ -124,32 +124,50 @@ mclick(16); ok('...but can be rooted on an unmarked one', run('layers.length')==
 now+=2000; fresh(); run('startGuess()'); mclick(11); run('startGuess()'); const n3=nev(); mclick(11,2);
 ok('a depth-2 guess cannot sit on a depth-1 mark either', run('layers.length')==2 && run('pending')===true && nev()==n3);
 mclick(12,2); ok('...but can sit on an unmarked cell (unshaded root)', run('layers.length')==3 && run('layers[2].root.v')==2 && run('layers[2].root.c')==12);
-// ---- the root cell is its world's premise: the same mark abandons the guess, the other mark restarts it ----
+// ---- the root cell is its world's premise: bare world = same mark abandons, other mark overrides; more marks or flags lock it ----
 const grid=()=>els['#grid'].innerHTML, rings=()=>(grid().match(/class="ring"/g)||[]).length;
 now+=2000; fresh(); mclick(15); run('startGuess()'); mclick(11); mclick(12); mclick(16,2);
 ok('(setup) a world with a root and two more marks', run('layers.length')==2 && run('layers[1].root.v')==1 && Object.keys(run('layers[1].m')).length==3);
-let nr=nev(); mclick(11);
-ok('the same mark on the root abandons the guess: no world, no ring left behind', run('layers.length')==1 && rings()==0 && run('layers[0].m[11]')===undefined);
-ok('...it is one logged abandon (with what was discarded) and guess mode is armed again, like the Abandon button', nev()==nr+1 && run('ev[ev.length-1].type')=='abandon' && run('ev[ev.length-1].root.c')==11 && run('ev[ev.length-1].closed')==1 && run('pending')===true);
+let nr=nev(); mclick(11); mclick(11,2);
+ok('a world with other marks keeps its root locked: either mark does nothing and logs nothing', run('layers.length')==2 && run('layers[1].root.v')==1 && run('layers[1].m[11]')==1 && nev()==nr);
+ok('...and says why', /locked/.test(els['#msg'].textContent||''));
+mclick(12); mclick(16,2);
+ok('(clearing the other marks makes the world bare again)', Object.keys(run('layers[1].m')).length==1);
+run('layers[1].flags.push(15)'); nr=nev(); mclick(11);
+ok('a flag locks the root too', run('layers.length')==2 && nev()==nr); run('layers[1].flags.length=0');
+nr=nev(); mclick(11);
+ok('the same mark on a bare root abandons the guess: no world, no ring left behind', run('layers.length')==1 && rings()==0 && run('layers[0].m[11]')===undefined);
+ok('...it is one logged abandon and guess mode is armed again, like the Abandon button', nev()==nr+1 && run('ev[ev.length-1].type')=='abandon' && run('ev[ev.length-1].root.c')==11 && run('ev[ev.length-1].closed')==1 && run('pending')===true);
 ok('...the base world keeps its own marks', run('layers[0].m[15]')==1);
 run("document.querySelector('#bUndo').onclick()");
-ok('one undo brings the whole world back, marks and ring', run('layers.length')==2 && Object.keys(run('layers[1].m')).length==3 && run('layers[1].root.c')==11 && rings()==1);
+ok('one undo brings the world back', run('layers.length')==2 && run('layers[1].root.c')==11 && rings()==1);
 nr=nev(); mclick(11,2);
-ok('the other mark on the root restarts the guess in place: same cell, new mark, the old inner marks are gone', run('layers.length')==2 && run('layers[1].root.c')==11 && run('layers[1].root.v')==2 && J(run('layers[1].m'))==J({11:2}) && rings()==1);
-ok('...one logged reguess event, guess mode off', nev()==nr+1 && run('ev[ev.length-1].type')=='reguess' && run('ev[ev.length-1].v')==2 && run('ev[ev.length-1].root.v')==1 && run('pending')===false);
+ok('the other mark on a bare root overrides it in place: same world, same cell, new mark', run('layers.length')==2 && run('layers[1].root.c')==11 && run('layers[1].root.v')==2 && J(run('layers[1].m'))==J({11:2}) && rings()==1);
+ok('...one logged reroot (with the old root), no reguess, guess mode off', nev()==nr+1 && run('ev[ev.length-1].type')=='reroot' && run('ev[ev.length-1].v')==2 && run('ev[ev.length-1].root.v')==1 && run('pending')===false);
 run("document.querySelector('#bUndo').onclick()");
-ok('one undo restores the old guess with its marks (the restart is a single step)', run('layers[1].root.v')==1 && Object.keys(run('layers[1].m')).length==3);
+ok('one undo restores the old premise', run('layers[1].root.v')==1 && run('layers[1].m[11]')==1);
 run("document.querySelector('#bRedo').onclick()"); mclick(11,2);
-ok('(redo, then) the same mark on an unshaded root abandons it too', run('layers.length')==1 && run('pending')===true);
+ok('(redo, then) the same mark on an unshaded bare root abandons it too', run('layers.length')==1 && run('pending')===true);
 now+=2000; fresh(); run('startGuess()'); mclick(11); mclick(11,2); run("document.querySelector('#bClose').onclick()");
-ok('Contradiction after a restart flips the NEW root (it used to flip the old mark)', run('layers.length')==1 && run('layers[0].m[11]')==1);
+ok('Contradiction after an override flips the NEW root', run('layers.length')==1 && run('layers[0].m[11]')==1);
+// the bug that started this: a contradiction ring must not come back when a guess is overridden
+now+=2000; fresh(); run('startGuess()'); mclick(11); run("document.querySelector('#bClose').onclick()");
+ok('(setup) a contradiction leaves a ring on the flipped cell', rings()==1 && run('layers[0].m[11]')==2);
+run('startGuess()'); mclick(16);
+ok('guessing makes the ring disappear', rings()==1 && run('layers.length')==2);
+mclick(16,2);
+ok('overriding the guess does not bring the old contradiction ring back', run('layers[1].root.v')==2 && rings()==1);
 now+=2000; fresh(); mclick(15); run('startGuess()'); mclick(11); mclick(12); run('startGuess()'); mclick(16); nr=nev(); mclick(12);
 ok('a deeper world cannot touch the lower root; nothing is logged', run('layers.length')==3 && nev()==nr);
 mclick(16);
 ok('the deepest root abandons only its own world', run('layers.length')==2 && run('layers[1].root.c')==11 && run('layers[1].m[12]')==1);
-now+=2000; fresh(); run('startGuess()'); mclick(11); mclick(12); mclick(11,2); mclick(16);
+now+=2000; fresh(); run('startGuess()'); mclick(11); mclick(11,2); mclick(12); mclick(16);
 run('globalThis.__r7='+run('logJSON()')); const before7=run('snap()'); run('restore(__r7)');
-ok('a log with abandon and reguess replays to the same state (and the same undo history)', run('snap()')==before7 && run('hist.length')==run('ev.filter(e=>["mark","unmark","guess","flag","unflag","contradiction","abandon","reguess"].includes(e.type)).length')+1);
+ok('a log with abandon and reroot replays to the same state (and the same undo history)', run('snap()')==before7 && run('ev.some(e=>e.type==\"reroot\")') && run('hist.length')==run('ev.filter(e=>["mark","unmark","guess","flag","unflag","contradiction","abandon","reroot"].includes(e.type)).length')+1);
+// a log written when the root restart was still `reguess` replays as it did
+now+=2000; fresh();
+run('globalThis.__rg='+J({puzzle:run('text'),events:[{type:'load'},{type:'guess',c:11,v:1,ms:1},{type:'mark',c:12,v:1,ms:2},{type:'reguess',c:11,v:2,ms:3}]})); run('restore(__rg)');
+ok('an old log with a reguess event still loads: new world, new root, old marks dropped', run('layers.length')==2 && run('layers[1].root.v')==2 && J(run('layers[1].m'))==J({11:2}));
 // old logs that did overwrite still replay faithfully
 now+=2000; fresh();
 const old={puzzle:run('text'),events:[{type:'load'},{type:'mark',c:15,v:1,ms:1},{type:'guess',c:11,v:2,ms:2},{type:'mark',c:15,v:2,ms:3}]};

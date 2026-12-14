@@ -33,7 +33,7 @@ btn();
 ok('swapping shows no message: the help text already says it', run('__msgs.filter(m=>/^Marking/.test(m)).length') === 0);
 ok('the button switches to cycle', run('scheme') === 'cycle' && text('#bScheme') === 'Marking: cycle');
 ok('...and saves it on this device', storage['cvn-scheme'] === 'cycle');
-ok('the Marking section is updated: name, the cycle, right click, the root rule', text('#mName') === 'Marking (cycle):' && /unmarked to shaded to unshaded/.test(text('#mHelp')) && /Right click does nothing/.test(text('#mHelp')) && /restarts the guess unshaded/.test(text('#mHelp')));
+ok('the Marking section is updated: name, the cycle, right click, the root rule', text('#mName') === 'Marking (cycle):' && /unmarked to shaded to unshaded/.test(text('#mHelp')) && /Right click does nothing/.test(text('#mHelp')) && /makes it unshaded/.test(text('#mHelp')) && /locked/.test(text('#mHelp')));
 ok('the scheme is not in the log', !/cycle|scheme/.test(run('logJSON()')));
 
 console.log('--- cycle with the mouse');
@@ -80,11 +80,15 @@ ok('flag mode never marks cells', val(6) === null && run('ev.filter(e=>e.type=="
 console.log('--- cycle and guess worlds');
 fresh(); run('startGuess()'); ok('the root hint says it starts shaded', /starts shaded, tap again for unshaded/.test(h.els['#status'].innerHTML));
 tap(11); ok('guess: the first tap sets a shaded root', run('layers.length') === 2 && run('layers[1].root.v') === 1);
-tap(11); ok('the second tap on the root restarts it unshaded (one reguess)', run('layers.length') === 2 && run('layers[1].root.v') === 2 && types().endsWith('guess,reguess'));
-tap(11); ok('the third tap abandons the guess and re-arms Guess mode', run('layers.length') === 1 && run('pending') === true && types().endsWith('reguess,abandon'));
+tap(11); ok('the second tap on a bare root overrides it to unshaded (one reroot, same world)', run('layers.length') === 2 && run('layers[1].root.v') === 2 && run('layers[1].m[11]') === 2 && types().endsWith('guess,reroot'));
+tap(11); ok('the third tap abandons the guess and re-arms Guess mode', run('layers.length') === 1 && run('pending') === true && types().endsWith('reroot,abandon'));
 ok('...the world\'s marks are gone', val(11) === null);
 fresh(); run('startGuess()'); click(11); click(11); click(11);
-ok('same with the mouse: shaded root, unshaded root, abandoned', run('layers.length') === 1 && types().endsWith('guess,reguess,abandon'));
+ok('same with the mouse: shaded root, unshaded root, abandoned', run('layers.length') === 1 && types().endsWith('guess,reroot,abandon'));
+fresh(); run('startGuess()'); tap(11); tap(16); const nl = run('ev.length'); tap(11);
+ok('a root with another mark in its world is locked in cycle mode too (nothing logged)', run('layers.length') === 2 && run('layers[1].root.v') === 1 && run('ev.length') === nl && /locked/.test(run('__msgs[__msgs.length-1]')));
+tap(16); tap(16); tap(11);
+ok('...and once the other marks are gone it cycles again', run('layers.length') === 2 && run('layers[1].root.v') === 2);
 fresh(); tap(15); run('startGuess()'); tap(16); tap(15);
 ok('a cell marked in the world below cannot be cycled from a deeper world', run('layers.length') === 2 && run('layers[1].m[15]') === undefined && val(16) === 1);
 fresh(); tap(15); run('startGuess()'); const ne = run('ev.length'); tap(15);
@@ -97,7 +101,7 @@ ok('contradiction still writes the opposite of the root below', run('layers.leng
 console.log('--- back to direct');
 fresh(); btn();
 ok('the button switches back', run('scheme') === 'direct' && storage['cvn-scheme'] === 'direct' && text('#bScheme') === 'Marking: direct');
-ok('...and restores the direct Marking section', text('#mName') === 'Marking (direct):' && /double-tap/.test(text('#mHelp')) && /abandons it; the other mark restarts/.test(text('#mHelp')) && run('__msgs.filter(m=>/^Marking/.test(m)).length') === 0);
+ok('...and restores the direct Marking section', text('#mName') === 'Marking (direct):' && /double-tap/.test(text('#mHelp')) && /abandons it; the other mark overrides/.test(text('#mHelp')) && run('__msgs.filter(m=>/^Marking/.test(m)).length') === 0);
 click(15, 0); click(16, 2); ok('direct again: left shades, right unshades', val(15) === 1 && val(16) === 2);
 click(16, 2); ok('direct again: the same mark clears', val(16) === null);
 fresh(); tap(15); ok('direct again: a tap waits for a possible second tap', val(15) === null);
