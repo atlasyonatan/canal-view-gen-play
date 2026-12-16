@@ -250,23 +250,23 @@ function draw(){
 const DEFAULT_PAL={light:'#1f5fd0,#d33a2c,#2e8b57,#8a4fc7,#cf7f0a',dark:'#6ea0ff,#ff7b6b,#58c486,#bb8cf0,#f0a640'};   // the theme's --p0..--p4 in shared.css (test/pentest.js checks they match)
 // Each set has a light and a dark variant (6 colors); pens 1 and 2 are the best-separated pair (a two-color mode uses them). Default is the theme's own colors.
 const PRESETS=[{id:'default',name:'Default',sub:'The theme colors, 5 pens',...DEFAULT_PAL},
-  {id:'safe',name:'Color-blind safe',sub:'Told apart by every type of color blindness',
+  {id:'safe',name:'Color-blind safe',sub:'For any type of color blindness, or if you are not sure',
    light:'#6560ca,#d55e00,#791630,#19496c,#5d5d06,#549186',
    dark:'#f0e442,#168dad,#ae7809,#88ebd8,#f0947f,#80b5eb'},
-  {id:'deutan',name:'Deuteranopia / deuteranomaly',sub:'Green-blind or green-weak: red and green look alike',
+  {id:'deutan',name:'Deuteranopia / deuteranomaly',sub:'For people who confuse reds and greens (green-weak or green-blind)',
    light:'#004488,#d55e00,#5d5d06,#249181,#6560ca,#72174d',
    dark:'#168dad,#fae975,#ae7809,#80b5eb,#f79561,#88ebd8'},
-  {id:'protan',name:'Protanopia / protanomaly',sub:'Red-blind or red-weak: red looks dark, red and green look alike',
+  {id:'protan',name:'Protanopia / protanomaly',sub:'For people who confuse reds and greens (red-weak or red-blind)',
    light:'#81810f,#7d146f,#4a8dad,#793912,#554eb6,#176a5e',
    dark:'#88ebd8,#e95031,#168dad,#e69f00,#f0e442,#59b6fe'},
-  {id:'tritan',name:'Tritanopia',sub:'Blue-yellow: blue and green, yellow and pink look alike',
+  {id:'tritan',name:'Tritanopia',sub:'For people who confuse blues and greens, or yellows and pinks',
    light:'#d55e00,#004488,#791630,#278db3,#9e4f7c,#5d5d06',
    dark:'#249181,#f0e442,#ae7809,#88ebd8,#fb9a69,#57b0f5'},
-  {id:'achro',name:'Achromatopsia',sub:'No color vision: the pens differ in lightness',
+  {id:'achro',name:'Achromatopsia',sub:'For people who see no color: the pens differ in lightness',
    light:'#033759,#aa7d35,#1b5e46,#9b4578,#713106,#277ba7',
    dark:'#3175a7,#fce4c2,#52ae8a,#f798cc,#c86f3e,#9cd6fa'},
-  {id:'contrast',name:'High contrast',sub:'Strongest contrast with the board, for low vision',
-   light:'#463ba2,#791630,#135c29,#7d146f,#793912,#19496c',
+  {id:'contrast',name:'High contrast',sub:'For low vision: bold pens that stand out from the board and from each other',
+   light:'#cc3311,#6560ca,#791630,#004488,#9e4f7c,#2b6b53',
    dark:'#fbdc9f,#59b6fe,#f79561,#d797c9,#88ebd8,#d6ca10'}];
 let dq=typeof matchMedia=='function'?matchMedia('(prefers-color-scheme: dark)'):null;
 const isDark=()=>!!(dq&&dq.matches);
