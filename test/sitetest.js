@@ -20,6 +20,8 @@ for (const f of FILES.filter(x => files.includes(x))) {
   ok(`${f}: no external stylesheet, font or @import, no script src, no <link> or <img src> to a file`, !/@import|url\(\s*["']?(https?:|\/)/i.test(html) && !/<script[^>]*\ssrc\s*=/i.test(html) && !/<link[\s>]/i.test(html) && !a.some(([k, v]) => (k === 'src' || k === 'srcset' || k === 'poster') && !v.startsWith('data:')));
   ok(`${f}: no network calls (fetch, XMLHttpRequest, WebSocket, importScripts, sendBeacon, EventSource)`, !/\b(fetch\s*\(|XMLHttpRequest|WebSocket|importScripts|sendBeacon|EventSource)/.test(html));
   ok(`${f}: has a <title> and a mobile viewport`, /<title>[^<]+<\/title>/i.test(html) && /<meta[^>]+name=["']viewport["']/i.test(html));
+  const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]);
+  ok(`${f}: every <style> block has balanced braces (a cut-off rule once swallowed the touch sizes)`, css.length > 0 && css.every(c => (c.match(/\{/g) || []).length === (c.match(/\}/g) || []).length));
 }
 
 // links between the files resolve to files that are really there
@@ -31,6 +33,7 @@ if (files.includes('index.html')) {
 for (const f of FILES) ok(`${f}: nav bar links all four pages and marks its own`, FILES.every(t => page(f).includes(`<a href="${t}"`)) && page(f).includes(`<a href="${f}" aria-current="page"`));
 const play = attrs(page('canal_view_generator.html')).filter(([k, v]) => k === 'href' && /canal_view_notebook\.html/.test(v)).map(x => x[1]);
 ok('the generator links to the notebook as a sibling file (the Play link)', play.length > 0 && play.every(v => v.split(/[?#]/)[0] === 'canal_view_notebook.html') && files.includes('canal_view_notebook.html'));
+ok('notebook: buttons and selects get bigger touch targets on coarse pointers', /@media\(pointer:coarse\)\{button,select\{padding:10px 14px;font-size:15px\}/.test(page('canal_view_notebook.html')));
 const code = page('canal_view_generator.html');
 ok('...and the Play link is rebuilt from that same sibling name in the script', /'canal_view_notebook\.html#p='/.test(code));
 
