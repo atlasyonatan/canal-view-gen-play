@@ -37,7 +37,11 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 .rd{width:14px;height:14px;border:2px solid var(--mute);border-radius:50%;flex:none}
 .pr.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--bg)}
 .pr.sel .rd{border-color:var(--ink);background:radial-gradient(var(--ink) 40%,transparent 45%)}
-.err{color:var(--err);min-height:1.4em;margin-top:6px}.w{display:flex;align-items:center;gap:8px;margin-top:4px}.w i{width:12px;height:12px;border-radius:50%;flex:none}
+.err{color:var(--err);min-height:1.4em;margin-top:6px}
+.pr .sws{gap:5px}.sw.dim{opacity:.25}.sw.use{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--ink)}
+#pvbox{position:sticky;top:-14px;z-index:1;background:var(--panel);margin:0 -14px;padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+#pv{--s:28px;pointer-events:none}.pvr{display:flex;align-items:center}.pvr small{width:58px;flex:none}.pvw{display:inline-flex;margin-right:10px}
+#pleg{display:block;margin-top:8px}.w{display:flex;align-items:center;gap:8px;margin-top:4px}.w i{width:12px;height:12px;border-radius:50%;flex:none}
 #msg{color:var(--mute);min-height:1.4em}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:10px;width:min(560px,94vw);padding:14px}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -83,7 +87,10 @@ small{color:var(--mute)}
 <div class="row" style="margin-top:12px"><span style="flex:1"></span><button id="inClose">Close</button></div></dialog>
 
 <dialog id="pn"><b>Pen colors</b>
-<p><small>Pen 1 is the base board (no guess open), pen 2 the first guess, then one pen per guess depth. Tap a set to use it. Saved on this device.</small></p>
+<p><small>Saved on this device, not in the log.</small></p>
+<div id="pmode" role="radiogroup" aria-label="Coloring"></div>
+<div id="pvbox"><small>Preview: three guess depths, worlds left to right (a ringed cell is a guess root)</small><div id="pv"></div></div>
+<small id="pleg" hidden>Colors 1 and 2 (outlined) are the ones used here: 1 for the base board and earlier worlds, 2 for the open guess. The others stay unused.</small>
 <div id="plist" role="radiogroup" aria-label="Pen color set"></div>
 <div id="cust" hidden><small>3 to 8 hex colors separated by commas. Applies as you type; the last valid set stays while the text is invalid.</small>
 <input id="palIn" spellcheck="false" aria-label="Custom pen colors" style="width:100%;margin:8px 0;font:12px ui-monospace,Consolas,monospace;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px">
@@ -123,7 +130,7 @@ const SAMPLES={
 . . . . . 1 . . . . . 2
 . 0 . . . . . . . 3 . .`};
 for(const k in SAMPLES)$('#smp').add(new Option(k,k));
-let P,text='',layers,hist,hi,ev,clk,done,pending=false,flagMode=false,toastT,pal=null,PN=5,presetId='default',customPal=null;
+let P,text='',layers,hist,hi,ev,clk,done,pending=false,flagMode=false,toastT,pal=null,PN=5,presetId='default',customPal=null,penMode='depth';
 const newLayer=()=>({m:{},root:null,flags:[],fl:{}}),snap=()=>JSON.stringify(layers);
 function log(type,d={}){const w=Date.now();
   if(done&&type!='finish'){if(!MOVES.has(type)&&type!='undo'&&type!='redo'){ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d});return}done=false;clk.w=w}clk.ms=clk.w?clk.ms+Math.min(w-clk.w,GAP):0;clk.w=w;ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d})}
@@ -221,19 +228,19 @@ function draw(){
   P.cells.forEach((k,c)=>{
     let inner='';const e=eff(c);
     if(k!==null)inner=`<div class="clue${satisfied(c)?' done':''}">${k}</div>`;
-    else if(e)inner=`<div class="${e[0]==1?'sh':'un'}" style="background:var(--p${e[1]%PN})"></div>`;
+    else if(e)inner=`<div class="${e[0]==1?'sh':'un'}" style="background:var(--p${penIdx(e[1])})"></div>`;
     let rg=false;
-    layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${i%PN})"></i>`}
-      if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${L.fl[c].pen%PN})"></i>`}});
+    layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(i)})"></i>`}
+      if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${flipIdx(i,L.fl[c])})"></i>`}});
     if(top.flags.includes(c))inner+='<i class="flag"></i>';
     h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}" data-c="${c}">${inner}</div>`});
   g.innerHTML=h;
   const d=layers.length-1;
-  let s=`<b>Pen: <span style="color:var(--p${d%PN})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
+  let s=`<b>Pen: <span style="color:var(--p${penIdx(d)})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
   if(pending)s+=scheme=='cycle'?(TOUCH?'<br>Tap the root cell: it starts shaded, tap again for unshaded.':'<br>Click the root cell: it starts shaded, click again for unshaded.')
     :TOUCH?'<br>Tap the root cell: tap = shaded, double-tap = unshaded.':'<br>Click the root cell: left = shaded, right = unshaded.';
   else if(flagMode)s+='<br>Flag mode: click any cells in the contradiction, numbered ones too.';
-  layers.forEach((L,i)=>{if(i)s+=`<div class="w"><i style="background:var(--p${i%PN})"></i>world ${i}: root (${Math.floor(L.root.c/P.cols)+1},${L.root.c%P.cols+1}) ${L.root.v==1?'shaded':'unshaded'}, ${Object.keys(L.m).length} marks, ${L.flags.length} flags</div>`});
+  layers.forEach((L,i)=>{if(i)s+=`<div class="w"><i style="background:var(--p${penIdx(i)})"></i>world ${i}: root (${Math.floor(L.root.c/P.cols)+1},${L.root.c%P.cols+1}) ${L.root.v==1?'shaded':'unshaded'}, ${Object.keys(L.m).length} marks, ${L.flags.length} flags</div>`});
   $('#status').innerHTML=s;
   $('#bUndo').disabled=hi<1;$('#bRedo').disabled=hi>=hist.length-1;
   $('#bClose').disabled=$('#bAb').disabled=d<1;
@@ -266,16 +273,34 @@ function parsePal(s){const a=s.split(/[\s,;|]+/).filter(Boolean).map(x=>x[0]=='#
   if(a.length<3||a.length>8||a.some(x=>!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)))throw Error('Need 3 to 8 hex colors like #1f5fd0, separated by commas.');return a}
 const presetColors=p=>parsePal(p[isDark()?'dark':'light']);
 const wanted=()=>presetId=='custom'?customPal:presetId=='default'?null:presetColors(PRESETS.find(p=>p.id==presetId));
+// Which pen world i is drawn with (top = the open world; the argument lets the preview ask about other depths).
+// By depth: world i uses pen i%PN. Current guess: the open guess (top >= 1) uses pen 2 and every other world, the base board included, pen 1.
+// Derived at draw time from the layers only: no events, nothing in the log, so undo, redo, abandon, contradiction and old logs recolor by themselves.
+const penIdx=(i,top=layers.length-1)=>penMode=='guess'?(i==top&&top>=1?1:0):i%PN;
+// the one-turn ring left by a contradiction: By depth, the color of the world that was closed (f.pen); Current guess, the world it sits in (layer i)
+const flipIdx=(i,f)=>penMode=='guess'?penIdx(i):f.pen%PN;
 function paint(){pal=wanted();const r=document.documentElement.style;for(let i=0;i<8;i++)r.removeProperty('--p'+i);
-  if(pal)pal.forEach((c,i)=>r.setProperty('--p'+i,c));PN=pal?pal.length:5;if(P)draw()}
+  if(pal)pal.forEach((c,i)=>r.setProperty('--p'+i,c));PN=pal?pal.length:5;drawPreview();if(P)draw()}
 function setPreset(id,store){if(id=='custom'&&!customPal)customPal=pal||parsePal(DEFAULT_PAL[isDark()?'dark':'light']);   // first time: start from the set in view
   presetId=id;paint();
   if(store)try{localStorage.setItem('cvn-preset',id);if(id=='custom')localStorage.setItem('cvn-pal',JSON.stringify(customPal))}catch{}
   showPal()}
-const swatches=a=>a.map(c=>`<i class="sw" style="background:${c}"></i>`).join('');
+const swatches=a=>a.map((c,i)=>`<i class="sw${penMode=='guess'?i<2?' use':' dim':''}" style="background:${c}"></i>`).join('');
 const prow=(id,name,sub,a)=>`<button class="pr${id==presetId?' sel':''}" role="radio" aria-checked="${id==presetId}" data-id="${id}"><i class="rd"></i><span class="pt"><b>${name}</b><small>${sub}</small></span><span class="row sws">${a?swatches(a):''}</span></button>`;
 function drawList(){$('#plist').innerHTML=PRESETS.map(p=>prow(p.id,p.name,p.sub,presetColors(p))).join('')+prow('custom','Custom','Your own colors',customPal)}
-function showPal(){drawList();$('#cust').hidden=presetId!='custom';if(presetId=='custom')$('#palIn').value=customPal.join(',')}
+const MODES=[['depth','By depth','Every guess level gets its own color: pen 1 is the base board, pen 2 the first guess, and so on.'],
+  ['guess','Current guess','Only the open guess is highlighted; the base board and earlier worlds share one color.']];
+const mrow=(m,name,sub)=>`<button class="pr${m==penMode?' sel':''}" role="radio" aria-checked="${m==penMode}" data-mode="${m}"><i class="rd"></i><span class="pt"><b>${name}</b><small>${sub}</small></span></button>`;
+function drawPreview(){let h='';   // the board is hidden behind the dialog: three depths, a shaded cell, a dot, and on guess roots a ring, in the chosen mode
+  for(let d=1;d<=3;d++){h+=`<div class="pvr"><small>Depth ${d}</small>`;
+    for(let i=0;i<=d;i++){const v=`var(--p${penIdx(i,d)})`;
+      h+=`<span class="pvw"><div class="c${i?' rg':''}"><div class="sh" style="background:${v}"></div>${i?`<i class="ring" style="color:${v}"></i>`:''}</div><div class="c"><div class="un" style="background:${v}"></div></div></span>`}
+    h+='</div>'}
+  $('#pv').innerHTML=h}
+function setPenMode(m,store){penMode=m=='guess'?'guess':'depth';
+  if(store)try{localStorage.setItem('cvn-penmode',penMode)}catch{}
+  showPal();if(P)draw()}
+function showPal(){$('#pmode').innerHTML=MODES.map(x=>mrow(...x)).join('');drawPreview();$('#pleg').hidden=penMode!='guess';drawList();$('#cust').hidden=presetId!='custom';if(presetId=='custom')$('#palIn').value=customPal.join(',')}
 function pm(t,err=true){const m=$('#pMsg');m.style.color=err?'var(--err)':'var(--mute)';m.textContent=t}
 // ---- log / files ----
 // a link that opens this puzzle (board and properties, not the progress) in this notebook; also written first in the log
@@ -385,6 +410,8 @@ $('#bReset').onclick=()=>ask('Clear everything? The board goes back to the initi
 $('#bScheme').onclick=()=>setScheme(scheme=='cycle'?'direct':'cycle',true);   // the Marking section of the help text shows what changed
 $('#bPen').onclick=()=>{showPal();pm('');$('#pn').showModal()};
 $('#pClose').onclick=()=>$('#pn').close();
+$('#pmode').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-mode]');if(!b)return;const m=b.dataset.mode;setPenMode(m,true);
+  const f=$('#pmode').querySelector('[data-mode="'+m+'"]');if(f&&f.focus)f.focus()}
 $('#plist').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id;pm('');setPreset(id,true);
   const f=$('#plist').querySelector('[data-id="'+id+'"]');if(f&&f.focus)f.focus()}   // the list is redrawn: keep the keyboard on the chosen row
 $('#palIn').oninput=()=>{try{const p=parsePal($('#palIn').value);customPal=p;paint();drawList();pm('');   // live: only while valid, otherwise the last good set stays
@@ -399,6 +426,7 @@ addEventListener('resize',()=>P&&draw());
 setInterval(()=>{const s=Math.floor(elapsed()/1000);$('#timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},1000);
 try{customPal=parsePal(JSON.parse(localStorage.getItem('cvn-pal')||'null').join(','))}catch{customPal=null}   // saved custom set; older versions saved only this
 try{const sp=localStorage.getItem('cvn-preset');presetId=PRESETS.some(p=>p.id==sp)||(sp=='custom'&&customPal)?sp:customPal?'custom':'default'}catch{}
+try{penMode=localStorage.getItem('cvn-penmode')=='guess'?'guess':'depth'}catch{}
 paint();
 if(dq&&dq.addEventListener)dq.addEventListener('change',()=>{paint();showPal()});   // sets with a light and a dark variant follow the theme
 try{setScheme(localStorage.getItem('cvn-scheme'))}catch{}
