@@ -6,7 +6,14 @@ const write = (p, s) => { fs.mkdirSync(path.dirname(path.join(ROOT, p)), { recur
 
 // the navigation bar goes into every page, with that page's own tab marked
 const nav = read('src/nav.html').replace(/\n$/, '');
-const page = (file, html) => { if (!html.includes('<!--NAV-->')) throw new Error(file + ' lost its <!--NAV--> marker'); write('build/' + file, html.replace('<!--NAV-->', () => nav.replace(`href="${file}"`, `href="${file}" aria-current="page"`))); };
+// theme.js goes into every page's <head> (so a saved Light/Dark choice is applied before the first paint); the toggle button is in nav.html
+const themejs = read('src/theme.js').replace(/\n$/, '');
+if (themejs.includes('</script')) throw new Error('theme.js must not contain "</script"');
+const page = (file, html) => {
+  if (!html.includes('<!--NAV-->')) throw new Error(file + ' lost its <!--NAV--> marker');
+  if (!html.includes('<!--THEME-->')) throw new Error(file + ' lost its <!--THEME--> marker');
+  write('build/' + file, html.replace('<!--THEME-->', () => '<script id="theme">' + themejs + '</script>').replace('<!--NAV-->', () => nav.replace(`href="${file}"`, `href="${file}" aria-current="page"`)));
+};
 
 // link.js (puzzle text <-> link) is pasted into the notebook and the generator where they mark it, so each stays one file
 const linkjs = read('src/link.js').replace(/\n$/, '');

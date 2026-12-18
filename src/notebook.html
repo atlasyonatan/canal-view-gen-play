@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--THEME-->
 <title>Canal View notebook</title>
 <style>
 /*PALETTE*/
@@ -268,7 +269,7 @@ const PRESETS=[{id:'default',name:'Default',sub:'The theme colors, 5 pens',...DE
    light:'#2d5fb8',dark:'#7daaf0',nums:true}];
 const RETIRED={deutan:'safe',protan:'safe',tritan:'safe',achro:'safe'};   // earlier per-type sets: the one color-blind set replaces them
 let dq=typeof matchMedia=='function'?matchMedia('(prefers-color-scheme: dark)'):null;
-const isDark=()=>!!(dq&&dq.matches);
+const isDark=()=>{const m=typeof cvTheme=='object'?cvTheme.mode():'auto';return m=='dark'?true:m=='light'?false:!!(dq&&dq.matches)};   // the navbar's Light/Dark choice wins; Auto follows the device
 function parsePal(s,min=3,max=8){const a=s.split(/[\s,;|]+/).filter(Boolean).map(x=>x[0]=='#'?x:'#'+x);
   if(a.length<min||a.length>max||a.some(x=>!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)))throw Error('Need 3 to 8 hex colors like #1f5fd0, separated by commas.');return a}
 const presetColors=p=>parsePal(p[isDark()?'dark':'light'],1,8);   // a set may be a single color (Numbers)
@@ -439,7 +440,8 @@ try{customPal=parsePal(JSON.parse(localStorage.getItem('cvn-pal')||'null').join(
 try{const sp=localStorage.getItem('cvn-preset');const id=RETIRED[sp]||sp;presetId=PRESETS.some(p=>p.id==id)||(id=='custom'&&customPal)?id:customPal?'custom':'default'}catch{}
 try{penMode=localStorage.getItem('cvn-penmode')=='guess'?'guess':'depth'}catch{}
 paint();
-if(dq&&dq.addEventListener)dq.addEventListener('change',()=>{paint();showPal()});   // sets with a light and a dark variant follow the theme
+if(dq&&dq.addEventListener)dq.addEventListener('change',()=>{paint();showPal()});
+document.addEventListener('cvtheme',()=>{paint();showPal()});   // the navbar toggle   // sets with a light and a dark variant follow the theme
 try{setScheme(localStorage.getItem('cvn-scheme'))}catch{}
 try{const sv=JSON.parse(localStorage.getItem('cvn')||'null');if(sv)restore({puzzle:sv.text,events:sv.ev});else load(SAMPLES["11×11 with ? clues"])}
 catch{load(SAMPLES["11×11 with ? clues"])}

@@ -1,6 +1,9 @@
 <style>html{scrollbar-gutter:stable}   /* same width with or without a scrollbar, so nothing shifts sideways */
 :root{--nav:calc(33px + env(safe-area-inset-top,0px))}
-.nav{box-sizing:border-box;height:var(--nav);padding-top:env(safe-area-inset-top,0px);display:flex;justify-content:center;gap:4px;border-bottom:1px solid var(--line);font:13px/32px system-ui,-apple-system,"Segoe UI",sans-serif}
+.nav{position:relative;box-sizing:border-box;height:var(--nav);padding-top:env(safe-area-inset-top,0px);display:flex;justify-content:center;gap:4px;border-bottom:1px solid var(--line);font:13px/32px system-ui,-apple-system,"Segoe UI",sans-serif}
 .nav a{padding:0 10px;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent}
-.nav a[aria-current]{color:var(--ink);border-color:var(--ink)}.nav a:focus-visible{outline:2px solid var(--focus,var(--p0,currentColor));outline-offset:-2px}</style>
-<nav class="nav"><a href="index.html">Home</a><a href="canal_view_generator.html">Generator</a><a href="canal_view_notebook.html">Notebook</a><a href="canal_view_rules.html">Rules</a></nav>
+.nav a[aria-current]{color:var(--ink);border-color:var(--ink)}.nav a:focus-visible{outline:2px solid var(--focus,var(--p0,currentColor));outline-offset:-2px}
+.nav .themebtn{position:absolute;right:max(6px,env(safe-area-inset-right,0px));top:env(safe-area-inset-top,0px);height:32px;display:flex;align-items:center;gap:5px;padding:0 8px;background:none;border:0;border-radius:4px;color:var(--mute);font:inherit;cursor:pointer}
+.nav .themebtn[hidden]{display:none}.nav .themebtn:hover{color:var(--ink)}.nav .themebtn:focus-visible{outline:2px solid var(--focus,var(--p0,currentColor));outline-offset:-2px}
+@media(max-width:560px){.nav{justify-content:flex-start}.nav a{padding:0 8px}.nav .themebtn{position:static;margin-left:auto}.nav .themebtn .tl{display:none}}</style>
+<nav class="nav"><a href="index.html">Home</a><a href="canal_view_generator.html">Generator</a><a href="canal_view_notebook.html">Notebook</a><a href="canal_view_rules.html">Rules</a><button type="button" class="themebtn" hidden><span class="ti" aria-hidden="true"></span><span class="tl"></span></button></nav>

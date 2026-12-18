@@ -1,10 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--THEME-->
 <title>Canal View generator</title>
 <style>
 :root{--bg:#eef1f4;--panel:#fff;--ink:#1b2330;--mute:#667284;--line:#cdd4de;--p0:#1f5fd0;--bad:#c0392b;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--bad:#ff7b6b}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--bad:#ff7b6b;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#12161c;--panel:#1b212a;--ink:#e6ebf2;--mute:#97a3b5;--line:#364254;--p0:#6ea0ff;--bad:#ff7b6b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:560px;margin:0 auto;padding:16px 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
