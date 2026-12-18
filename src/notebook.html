@@ -256,14 +256,14 @@ function draw(){
 const DEFAULT_PAL={light:'#1f5fd0,#d33a2c,#2e8b57,#8a4fc7,#cf7f0a',dark:'#6ea0ff,#ff7b6b,#58c486,#bb8cf0,#f0a640'};   // the theme's --p0..--p4 in shared.css (test/pentest.js checks they match)
 // Each set has a light and a dark variant, chosen separately (they may even differ in length); pens 1 and 2 are the best-separated pair (Current guess uses only those).
 // Few colors on purpose: colorblind readers (and the guidance for them) say more than 3 or 4 colors cannot be told apart by color alone. The deepest guess is about depth 4, and
-// a set shorter than that repeats (By depth), so pair color with the Numbers set if depth 4 matters. Color-blind friendly is blue and orange first, then dark blue and brown (dark theme: lighter blue, yellow).
+// a set shorter than that repeats (By depth), so pair color with the Numbers set if depth 4 matters. Color-blind friendly (and High contrast) alternate cool and warm: pens 1 and 3 are two blues, 2 and 4 two reds (dark theme: yellow and coral), each pair far apart in lightness, because a red-green colorblind reader sees only lightness and blue-vs-warm.
 const PRESETS=[{id:'default',name:'Default',sub:'The theme colors, 5 pens',...DEFAULT_PAL},
-  {id:'safe',name:'Color-blind friendly',sub:'For color blindness, red-green especially: only 4 colors, kept far apart in lightness',
-   light:'#0072b2,#d55e00,#12306b,#7a3e00',
-   dark:'#56b4e9,#e69f00,#3b7dd8,#f2e36b'},
+  {id:'safe',name:'Color-blind friendly',sub:'For color blindness, red-green especially: only 4 colors: dark and light blues, bright and dark reds, far apart in lightness',
+   light:'#060ab8,#fd2e1c,#4588f7,#760714',
+   dark:'#4f7cff,#ffd54a,#a8e6ff,#f0584a'},
   {id:'contrast',name:'High contrast',sub:'For low vision: bold colors that stand out from the board',
-   light:'#1a6fe0,#c8310a,#0a2a8c,#007c89',
-   dark:'#7db2ff,#ff8f5e,#ffe566,#5adce0'},
+   light:'#0700b4,#e22a19,#5c72be,#6b1422',
+   dark:'#7593fe,#ffd84d,#c4f3ff,#f08a85'},
   {id:'numbers',name:'Numbers instead of colors',sub:'For anyone who cannot rely on color: one color, and a small number in the corner of each guess mark',
    light:'#2d5fb8',dark:'#7daaf0',nums:true}];
 const RETIRED={deutan:'safe',protan:'safe',tritan:'safe',achro:'safe'};   // earlier per-type sets: the one color-blind set replaces them
