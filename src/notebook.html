@@ -419,6 +419,9 @@ $('#bReset').onclick=()=>ask('Clear everything? The board goes back to the initi
 $('#bScheme').onclick=()=>setScheme(scheme=='cycle'?'direct':'cycle',true);   // the Marking section of the help text shows what changed
 $('#bPen').onclick=()=>{showPal();pm('');$('#pn').showModal()};
 $('#pClose').onclick=()=>$('#pn').close();
+let pnDown=null;$('#pn').addEventListener('mousedown',e=>{pnDown=e.target});   // a press that started inside (selecting text in the hex line) and ended outside is not an outside click
+$('#pn').addEventListener('click',e=>{const d=e.currentTarget;if(e.target!==d||pnDown!==d||!d.getBoundingClientRect)return;   // a click on the backdrop lands on the dialog itself: close only when it is outside the box (the dialog's own padding is inside it)
+  const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
 $('#pmode').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-mode]');if(!b)return;const m=b.dataset.mode;setPenMode(m,true);
   const f=$('#pmode').querySelector('[data-mode="'+m+'"]');if(f&&f.focus)f.focus()}
 $('#plist').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id;pm('');setPreset(id,true);
