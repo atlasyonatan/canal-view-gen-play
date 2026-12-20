@@ -79,15 +79,24 @@ ok('a piece bullet highlights exactly that piece', hl() == 1);
 start('. . .\\n. . .\\n. . .', [0, 1, 3, 4, 8]); press(); click('show');
 ok('a 2x2 block bullet highlights its four cells (and the extra piece is listed)', /2x2 shaded block/.test(box()) && (click('b:0'), hl() == 4) && /Canal is in 2 pieces/.test(box()));
 
-// one outline round the whole set: a side is drawn only where no other highlighted cell touches
-start('. . .\\n. . .\\n. . .', [0, 1, 8]); press(); click('show'); click('p:0');
-const cls = c => [...d.querySelector(`#grid .c[data-c="${c}"]`).classList].filter(x => /^hl/.test(x)).sort().join(' ');
-ok('a two-cell piece: the shared side has no line, the other three sides of each cell do', cls(0) === 'hl hlB hlL hlT' && cls(1) === 'hl hlB hlR hlT');
+// one outline round the whole set: an SVG path of the edges that face a cell outside the set
+const svg = () => d.querySelector('#grid .hlo'), pth = () => svg().querySelector('path').getAttribute('d');
+const edges = () => (pth().match(/M/g) || []).length, S3 = () => +svg().getAttribute('width') / 3;
+start('. . .\\n. . .\\n. . .', [0, 1, 8]); press(); click('show');
+ok('no outline element while nothing is highlighted', !svg());
+click('p:0');
+ok('a two-cell piece: 6 edge segments (the shared side has none)', edges() == 6);
+ok('...an edge on the grid border is moved 1.5px inward, so it is not drawn over the border', pth().includes(`M1.5 1.5L${S3()} 1.5`) && pth().includes(`M1.5 1.5L1.5 ${S3()}`));
 click('p:1');
-ok('a single cell gets all four sides', cls(8) === 'hl hlB hlL hlR hlT' && cls(0) === '');
-
+ok('a single cell: 4 edge segments', edges() == 4);
 start('. . .\\n. . .\\n. . .', [0, 3, 8]); press(); click('show'); click('p:0');
-ok('a vertical two-cell piece: the same, top and bottom', cls(0) === 'hl hlL hlR hlT' && cls(3) === 'hl hlB hlL hlR');
+ok('a vertical two-cell piece: 6 edge segments', edges() == 6);
+start('. . .\\n. . .\\n. . .', [0, 1, 4, 8]); press(); click('show'); click('p:0');
+ok('an L-shaped piece: 8 edge segments', edges() == 8);
+ok('...and its inside corner is one shared point: the two lines that meet there end at the same coordinates', pth().includes(`M1.5 ${S3()}L${S3()} ${S3()}`) && pth().includes(`M${S3()} ${S3()}L${S3()} ${2 * S3()}`));
+ok('the outline takes no clicks, and is faint when the report is outdated', /\.hlo\{[^}]*pointer-events:none/.test(html) && /#grid\.old \.hlo\{opacity:\.35\}/.test(html));
+ok('the line has round caps (they close the corners) and the quiet --mute color, not --ink', /\.hlo path\{[^}]*stroke:var\(--mute\)[^}]*stroke-linecap:round/.test(html));
+ok('cells in the set keep the hl class', d.querySelectorAll('#grid .c.hl').length == 3);
 
 // no clues, nothing shaded: valid by the rules
 start('. . .\\n. . .'); press();

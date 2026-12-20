@@ -7,7 +7,7 @@
 /*PALETTE*/
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(300px,1fr);gap:24px;align-items:start;min-height:calc(100vh - var(--nav));min-height:calc(100dvh - var(--nav));padding:16px 16px max(16px,env(safe-area-inset-bottom))}
-#grid{display:grid;border:2px solid var(--ink);background:var(--panel);user-select:none;-webkit-user-select:none;grid-column:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#grid{display:grid;position:relative;border:2px solid var(--ink);background:var(--panel);user-select:none;-webkit-user-select:none;grid-column:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 /*CELLS*/
 .clue.done{opacity:.35}
 .ring{position:absolute;inset:1px;border:2px solid currentColor;border-radius:50%;pointer-events:none}
@@ -32,8 +32,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 #status{min-height:2.8em}
 #rcBox{display:flex;flex-direction:column;gap:6px}.tag{font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}.tag:empty{display:none}
 .rcv{font-size:16px}.rcsh{align-self:flex-start}.rcb{text-align:left}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
-.c.hl::after{content:"";position:absolute;inset:0;border:0 solid var(--ink);pointer-events:none}   /* only the sides that face a cell outside the highlighted set get a line: one outline round the whole set */
-.c.hlT::after{border-top-width:3px}.c.hlR::after{border-right-width:3px}.c.hlB::after{border-bottom-width:3px}.c.hlL::after{border-left-width:3px}#grid.old .c.hl::after{opacity:.35}
+.hlo{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.hlo path{fill:none;stroke:var(--mute);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#grid.old .hlo{opacity:.35}
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 #plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .pr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px}
@@ -230,11 +229,9 @@ function satisfied(c){const k=P.cells[c],R=P.rows,C=P.cols;if(typeof k!='number'
   return n==k}
 function draw(){
   const g=$('#grid'),top=layers[layers.length-1],vw=document.documentElement.clientWidth||innerWidth,W=innerWidth>1000?vw-32-48-300:vw-32;
-  g.style.setProperty('--s',Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)))+'px');
+  const S=Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)));g.style.setProperty('--s',S+'px');
   g.style.gridTemplateColumns=`repeat(${P.cols},var(--s))`;g.classList.toggle('fm',flagMode);
   let h='';const hl=rcHl();
-  const R_=P.rows,C_=P.cols,side=c=>{if(!hl.has(c))return '';const r=(c/C_)|0,x=c%C_;   // classes of a highlighted cell: hl, plus a side letter where no highlighted cell touches
-    return ' hl'+(r>0&&hl.has(c-C_)?'':' hlT')+(x<C_-1&&hl.has(c+1)?'':' hlR')+(r<R_-1&&hl.has(c+C_)?'':' hlB')+(x>0&&hl.has(c-1)?'':' hlL')};
   P.cells.forEach((k,c)=>{
     let inner='';const e=eff(c);
     if(k!==null)inner=`<div class="clue${satisfied(c)?' done':''}">${k}</div>`;
@@ -243,8 +240,8 @@ function draw(){
     layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(i)})"></i>`}
       if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(L.fl[c].pen)})"></i>`}});
     if(top.flags.includes(c))inner+='<i class="flag"></i>';
-    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${side(c)}" data-c="${c}">${inner}</div>`});
-  g.innerHTML=h;
+    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${hl.has(c)?' hl':''}" data-c="${c}">${inner}</div>`});
+  g.innerHTML=h+hlSvg(hl,S);
   const d=layers.length-1;
   let s=`<b>Pen: <span style="color:var(--p${penIdx(d)})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
   if(pending)s+=scheme=='cycle'?(TOUCH?'<br>Tap the root cell: it starts shaded, tap again for unshaded.':'<br>Click the root cell: it starts shaded, click again for unshaded.')
@@ -399,6 +396,15 @@ function rcList(t,items,text,more,sub){const on=k=>rc.act==k?' on':'';
   let h=items.slice(0,RC_CAP).map((x,i)=>`<button class="rcb${sub?' rcsub':''}${on(t+':'+i)}" data-k="${t}:${i}" aria-pressed="${rc.act==t+':'+i}">${text(x)} <small>(${rowCol(x.first)})</small></button>`).join('');
   if(items.length>RC_CAP){const n=items.length-RC_CAP;h+=`<button class="rcb${sub?' rcsub':''}${on(t+':x')}" data-k="${t}:x" aria-pressed="${rc.act==t+':x'}">${n} more ${more(n)}</button>`}
   return h}
+// the outline of the highlighted set: one SVG path of the unit edges that face a cell outside the set (round caps join the corners, so inside corners have no notch).
+// Edges on the grid's own border are moved 1.5px inward, so the line is not drawn over the border.
+function hlSvg(hl,S){if(!hl.size)return '';const R=P.rows,C=P.cols,vx=x=>x==0?1.5:x==C?C*S-1.5:x*S,vy=y=>y==0?1.5:y==R?R*S-1.5:y*S;let d='';
+  hl.forEach(c=>{const r=(c/C)|0,x=c%C;
+    if(!(r>0&&hl.has(c-C)))d+=`M${vx(x)} ${vy(r)}L${vx(x+1)} ${vy(r)}`;
+    if(!(r<R-1&&hl.has(c+C)))d+=`M${vx(x)} ${vy(r+1)}L${vx(x+1)} ${vy(r+1)}`;
+    if(!(x>0&&hl.has(c-1)))d+=`M${vx(x)} ${vy(r)}L${vx(x)} ${vy(r+1)}`;
+    if(!(x<C-1&&hl.has(c+1)))d+=`M${vx(x+1)} ${vy(r)}L${vx(x+1)} ${vy(r+1)}`});
+  return `<svg class="hlo" width="${C*S}" height="${R*S}" viewBox="0 0 ${C*S} ${R*S}" aria-hidden="true"><path d="${d}"/></svg>`}
 function renderRC(){const sec=$('#rc');
   if(!rc){sec.hidden=true;$('#grid').classList.toggle('old',false);rcLast='';return}
   sec.hidden=false;const old=ruleSig()!==rc.sig,ck=rc.check;
