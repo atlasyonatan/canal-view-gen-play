@@ -93,6 +93,24 @@ const C208 = G.puzzles.find(g => g.settings.seed === 208 && g.settings.rows === 
   ok('--solution works with --json too (JSON on stdout, solution on stderr)', jb.code === 0 && JSON.parse(jb.out).name === CV.generate(settingsFromParams({ rows: 8, cols: 8, seed: 71, max_depth: 2, min_depth: 1, interest_bias: 0.8, fill_min: 0.5, fill_max: 0.6, avoid_saturated: true, min_open: 0.5, loops: 0.15, snake: 0.6 })).name && jb.err.includes('\nsolution:\n'));
 }
 
+// ---- ? clues: --question-clues
+{
+  const base = ['generate', '--rows', '8', '--cols', '8', '--seed', '71', '--max-depth', '2', '--min-depth', '1', '--interest-bias', '0.8', '--fill-min', '0.5', '--fill-max', '0.6', '--avoid-saturated', '--min-open', '0.5'];
+  const S = { rows: 8, cols: 8, seed: 71, maxDepth: 2, minDepth: 1, interestBias: 0.8, fill: [0.5, 0.6], avoidSaturated: true, minOpen: 0.5 };
+  const off = cv(...base), on = cv(...base, '--question-clues'), e = CV.generate(Object.assign({ questionClues: true }, S));
+  ok('--question-clues: stdout is exactly withProperties of the engine result with the setting on', on.code === 0 && on.out === CV.withProperties(e) + '\n' && e.unknown.length >= 1);
+  ok('--question-clues: the board holds the ? and the settings section records question_clues: true', on.out.split('\n\n[')[0].includes('?') && /\nquestion_clues: true\n/.test(on.out) && /\n\? clues: \d+\n/.test(on.out));
+  ok('--question-clues: stderr tells how many ? clues, and clues counts numbers and ?', new RegExp(`clues: ${e.clues.length + e.unknown.length}/64   \\? clues: ${e.unknown.length}   guess depth`).test(on.err));
+  ok('without the flag nothing changes: no ? in the board, no mention in the sections or on stderr', off.code === 0 && !off.out.split('\n\n[')[0].includes('?') && !/question_clues|\? clues/.test(off.out + off.err));
+  const q = parse(on.out);
+  ok('the notebook imports the output with the ? cells', q.cells.filter(x => x === '?').length === e.unknown.length && q.cells.filter(x => typeof x === 'number').length === e.clues.length);
+  const jq = cv(...base, '--question-clues', '--json'), jo = JSON.parse(jq.out), jf = JSON.parse(cv(...base, '--json').out);
+  ok('--json adds unknown:[[r,c]..] for the ? cells (the notebook\'s own key) and the notebook imports it', jq.code === 0 && jo.unknown.length === e.unknown.length
+    && jo.unknown.every(([r, c], k) => r * 8 + c === e.unknown[k]) && parse(jq.out).cells.filter(x => x === '?').length === e.unknown.length);
+  ok('--json without the flag has no unknown key', !('unknown' in jf) && Object.keys(jf).join() === 'rows,cols,clues,name,seed');
+  ok('--question-clues takes no value and is listed in --help', cv('generate', '--question-clues=1').code === 2 && /--question-clues/.test(cv('--help').out));
+}
+
 // ---- help, give-up and bad usage
 {
   const help = cv('--help');

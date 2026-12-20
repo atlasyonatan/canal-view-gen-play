@@ -18,11 +18,13 @@ quality (numbers from 0 to 1)
   --interest-bias B           keep 1s, big numbers and edge clues (default 0)
   --avoid-saturated           reject a puzzle with a clue whose number alone settles all its cells
   --min-open F                least share of free cells still undecided after plain deduction (default 0)
+  --question-clues            clue ladder number -> ? -> none: a clue that cannot go may keep only a ? (an unshaded cell with a hidden number)
 canal shape (numbers from 0 to 1)
   --fill-min F  --fill-max F  canal size as a share of the board (default 0.38 and 0.52)
   --loops P  --snake P        canal knobs (default 0.15 and 0.6)
 output
   --json                      one JSON line {rows, cols, clues:[[r,c,v]..], name, seed} on stdout instead of the board
+                              (plus unknown:[[r,c]..] when the puzzle has ? clues)
   --solution                  also print the solution board on stderr
   --no-source --no-params --no-report
                               leave out the [source], [spoiler:generator-params] or [spoiler:generator-report] section
@@ -40,7 +42,7 @@ const FLAGS = {
   'interest-bias': ['float', 'interestBias'], 'min-open': ['float', 'minOpen'],
   'fill-min': ['float', 'fillMin'], 'fill-max': ['float', 'fillMax'],
   'loops': ['float', 'loopProb'], 'snake': ['float', 'snake'],
-  'avoid-saturated': ['bool', 'avoidSaturated'], 'solution': ['bool', 'solution'], 'json': ['bool', 'json'],
+  'avoid-saturated': ['bool', 'avoidSaturated'], 'question-clues': ['bool', 'questionClues'], 'solution': ['bool', 'solution'], 'json': ['bool', 'json'],
   'no-source': ['bool', 'noSource'], 'no-params': ['bool', 'noParams'], 'no-report': ['bool', 'noReport'],
 };
 
@@ -60,7 +62,7 @@ function parseFloatArg(flag, text) {
 // argv (after the command word) -> settings for the engine plus output options
 function parseGenerateArgs(args) {
   const o = { rows: 8, cols: 8, seed: null, maxDepth: 1, minDepth: 0, interestBias: 0, fillMin: 0.38, fillMax: 0.52,
-              avoidSaturated: false, minOpen: 0, loopProb: 0.15, snake: 0.6, solution: false, json: false,
+              avoidSaturated: false, questionClues: false, minOpen: 0, loopProb: 0.15, snake: 0.6, solution: false, json: false,
               noSource: false, noParams: false, noReport: false };
   for (let i = 0; i < args.length; i++) {
     let a = args[i], inline = null;
@@ -91,7 +93,8 @@ function stats(r) {
   return [
     `name: ${r.name}   seed: ${r.seed}`,
     `clue values: ${p.values.join(' ')}   big (4+): ${p.big}   ones: ${p.ones}   twos and threes: ${p.small}   on the edge: ${p.edge}`,
-    `clues: ${r.clues.length}/${r.rows * r.cols}   guess depth: ${g.solved ? g.depth : g.depth + '+ (logic alone does not finish)'}`
+    `clues: ${r.clues.length + r.unknown.length}/${r.rows * r.cols}`
+      + (r.settings.questionClues ? `   ? clues: ${r.unknown.length}` : '') + `   guess depth: ${g.solved ? g.depth : g.depth + '+ (logic alone does not finish)'}`
       + `   open after plain deduction: ${Math.round(r.openShare * 100)}%   giveaway clues: ${r.saturated}   attempts: ${r.attempts}`,
   ].join('\n');
 }
@@ -102,7 +105,7 @@ function generate(args, io) {
   try {
     gen = CV.makeGenerator({ rows: o.rows, cols: o.cols, seed: o.seed, maxDepth: o.maxDepth, minDepth: o.minDepth,
       interestBias: o.interestBias, fill: [o.fillMin, o.fillMax], avoidSaturated: o.avoidSaturated, minOpen: o.minOpen,
-      loopProb: o.loopProb, snake: o.snake });
+      loopProb: o.loopProb, snake: o.snake, questionClues: o.questionClues });
   } catch (e) { fail(e.message); }                                                       // the engine refuses impossible settings
   let r;
   for (;;) {
@@ -115,7 +118,9 @@ function generate(args, io) {
   }
   if (o.json) {
     const clues = r.clues.slice().sort((a, b) => a[0] - b[0]).map(([i, v]) => [Math.floor(i / r.cols), i % r.cols, v]);
-    io.out(JSON.stringify({ rows: r.rows, cols: r.cols, clues, name: r.name, seed: r.seed }));
+    const out = { rows: r.rows, cols: r.cols, clues, name: r.name, seed: r.seed };
+    if (r.unknown.length) out.unknown = r.unknown.map(i => [Math.floor(i / r.cols), i % r.cols]);      // the notebook reads these as ? cells
+    io.out(JSON.stringify(out));
   } else {
     io.out(CV.withProperties(r, { source: !o.noSource, params: !o.noParams, report: !o.noReport }));
   }
