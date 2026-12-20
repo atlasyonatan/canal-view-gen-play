@@ -31,8 +31,9 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #status{min-height:2.8em}
 #rcBox{display:flex;flex-direction:column;gap:6px}.tag{font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}.tag:empty{display:none}
-.rcb{text-align:left}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
-.c.hl::after{content:"";position:absolute;inset:0;border:3px solid var(--ink);box-shadow:inset 0 0 0 1px var(--panel),0 0 0 1px var(--panel);pointer-events:none}#grid.old .c.hl::after{opacity:.35}
+.rcv{font-size:16px}.rcsh{align-self:flex-start}.rcb{text-align:left}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
+.c.hl::after{content:"";position:absolute;inset:0;border:0 solid var(--ink);pointer-events:none}   /* only the sides that face a cell outside the highlighted set get a line: one outline round the whole set */
+.c.hlT::after{border-top-width:3px}.c.hlR::after{border-right-width:3px}.c.hlB::after{border-bottom-width:3px}.c.hlL::after{border-left-width:3px}#grid.old .c.hl::after{opacity:.35}
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 #plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .pr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px}
@@ -232,6 +233,8 @@ function draw(){
   g.style.setProperty('--s',Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)))+'px');
   g.style.gridTemplateColumns=`repeat(${P.cols},var(--s))`;g.classList.toggle('fm',flagMode);
   let h='';const hl=rcHl();
+  const R_=P.rows,C_=P.cols,side=c=>{if(!hl.has(c))return '';const r=(c/C_)|0,x=c%C_;   // classes of a highlighted cell: hl, plus a side letter where no highlighted cell touches
+    return ' hl'+(r>0&&hl.has(c-C_)?'':' hlT')+(x<C_-1&&hl.has(c+1)?'':' hlR')+(r<R_-1&&hl.has(c+C_)?'':' hlB')+(x>0&&hl.has(c-1)?'':' hlL')};
   P.cells.forEach((k,c)=>{
     let inner='';const e=eff(c);
     if(k!==null)inner=`<div class="clue${satisfied(c)?' done':''}">${k}</div>`;
@@ -240,7 +243,7 @@ function draw(){
     layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(i)})"></i>`}
       if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(L.fl[c].pen)})"></i>`}});
     if(top.flags.includes(c))inner+='<i class="flag"></i>';
-    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${hl.has(c)?' hl':''}" data-c="${c}">${inner}</div>`});
+    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${side(c)}" data-c="${c}">${inner}</div>`});
   g.innerHTML=h;
   const d=layers.length-1;
   let s=`<b>Pen: <span style="color:var(--p${penIdx(d)})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
@@ -404,7 +407,7 @@ function renderRC(){const sec=$('#rc');
   let h;
   if(ck.error||!rc.detail)h='The check could not run.';
   else{const it=rcItems();
-    h=ck.ok?'<b>✓ Valid</b>':`<div class="row"><b>✗ Invalid</b><button data-k="show" aria-expanded="${rc.open}">${rc.open?'Hide':'Show what’s wrong'}</button></div>`;
+    h=ck.ok?'<b class="rcv">✓ Valid</b>':`<b class="rcv">✗ Invalid</b><button class="rcsh" data-k="show" aria-expanded="${rc.open}">${rc.open?'Hide':'Show what’s wrong'}</button>`;
     if(!ck.ok&&rc.open){
       if(it.p.length>1)h+=`<div class="rch">Canal is in ${it.p.length} pieces</div>`+rcList('p',it.p,x=>`${x.cells.length} cell${s_(x.cells.length)}`,n=>'pieces',true);
       h+=rcList('b',it.b,()=>'2x2 shaded block',n=>`2x2 block${s_(n)}`)+rcList('k',it.k,x=>`Clue ${x.k} sees ${x.got} shaded cell${s_(x.got)}`,n=>`clue${s_(n)}`)}

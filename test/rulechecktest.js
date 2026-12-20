@@ -79,6 +79,16 @@ ok('a piece bullet highlights exactly that piece', hl() == 1);
 start('. . .\\n. . .\\n. . .', [0, 1, 3, 4, 8]); press(); click('show');
 ok('a 2x2 block bullet highlights its four cells (and the extra piece is listed)', /2x2 shaded block/.test(box()) && (click('b:0'), hl() == 4) && /Canal is in 2 pieces/.test(box()));
 
+// one outline round the whole set: a side is drawn only where no other highlighted cell touches
+start('. . .\\n. . .\\n. . .', [0, 1, 8]); press(); click('show'); click('p:0');
+const cls = c => [...d.querySelector(`#grid .c[data-c="${c}"]`).classList].filter(x => /^hl/.test(x)).sort().join(' ');
+ok('a two-cell piece: the shared side has no line, the other three sides of each cell do', cls(0) === 'hl hlB hlL hlT' && cls(1) === 'hl hlB hlR hlT');
+click('p:1');
+ok('a single cell gets all four sides', cls(8) === 'hl hlB hlL hlR hlT' && cls(0) === '');
+
+start('. . .\\n. . .\\n. . .', [0, 3, 8]); press(); click('show'); click('p:0');
+ok('a vertical two-cell piece: the same, top and bottom', cls(0) === 'hl hlL hlR hlT' && cls(3) === 'hl hlB hlL hlR');
+
 // no clues, nothing shaded: valid by the rules
 start('. . .\\n. . .'); press();
 ok('an empty board with no clues is valid', box().startsWith('✓ Valid'));
