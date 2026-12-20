@@ -40,4 +40,13 @@ let g = finishBoard('. . .\\n. . .\\n. . .');
 h.ok('a board with no clues and nothing shaded is valid', g.check.ok === true && g.check.groups == 0 && g.check.shaded == 0 && g.check.unmarked == 9);
 let g0 = finishBoard('. 0 .\\n. . .');
 h.ok('...and so is one whose only clue is a 0', g0.check.ok === true && g0.check.groups == 0);
+
+// loading a log: it is finished when the last board event is the finish, whatever notes or Info views follow it
+const reload = () => { h.run("restore({puzzle:text,events:JSON.parse(JSON.stringify(ev))})"); return h.run('done'); };
+finish(SOLUTION);
+h.ok('a saved log that ends with the finish loads as finished', reload() === true);
+h.run("log('note',{text:'after'});log('info',{spoilers:false,keys:[]})");
+h.ok('...also with a note and an Info view after the finish', reload() === true);
+h.run('mark(0,2)');
+h.ok('...but not when a mark follows the finish', reload() === false);
 h.done('finish');

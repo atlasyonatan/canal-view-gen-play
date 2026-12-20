@@ -196,7 +196,7 @@ function commit(q){for(const L of layers)for(const c in L.fl)if(++L.fl[c].age>=1
 const MOVES=new Set(['mark','unmark','guess','flag','unflag','contradiction','abandon','reguess','reroot']);
 function restore(o){reset(o.puzzle||o.text);
   for(const e of o.events){if(e.type=='undo'||e.type=='redo'){hi+=e.type=='undo'?-1:1;layers=JSON.parse(hist[hi])}else if(MOVES.has(e.type)){apply(e);commit(true)}}
-  ev=o.events;const l=ev[ev.length-1];clk={ms:l?l.ms:0,w:Date.now()};done=!!l&&l.type=='finish';pending=flagMode=false;save();draw()}
+  ev=o.events;const l=ev[ev.length-1];clk={ms:l?l.ms:0,w:Date.now()};done=ev.reduce((f,e)=>MOVES.has(e.type)||e.type=='undo'||e.type=='redo'?false:e.type=='finish'?true:f,false);pending=flagMode=false;save();draw()}   // finished = the last board event is a finish; notes, Info and the like after it do not un-finish
 function mark(c,v){
   const top=layers[layers.length-1];
   if(flagMode){const t=top.flags.includes(c)?'unflag':'flag';apply({type:t,c});log(t,{c});return commit()}
