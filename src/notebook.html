@@ -30,6 +30,9 @@ button.on{background:var(--ink);color:var(--panel)}
 button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #status{min-height:2.8em}
+#rcBox{display:flex;flex-direction:column;gap:6px}.tag{font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}.tag:empty{display:none}
+.rcb{text-align:left}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
+.c.hl::after{content:"";position:absolute;inset:0;border:3px solid var(--ink);box-shadow:inset 0 0 0 1px var(--panel),0 0 0 1px var(--panel);pointer-events:none}#grid.old .c.hl::after{opacity:.35}
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 #plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .pr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px}
@@ -63,6 +66,7 @@ small{color:var(--mute)}
 <div class="row"><button id="bUndo">Undo</button><button id="bRedo">Redo</button></div>
 <div class="row"><button id="bGuess">Guess</button><button id="bClose">Contradiction</button><button id="bAb">Abandon world</button></div>
 <div class="row"><button id="bFlag">Flag cells</button><button id="bNote">Note</button><button id="bFin">Finish</button></div></section>
+<section id="rc" hidden><h2>Rule check <span id="rcOld" class="tag" aria-live="polite"></span></h2><div class="box" id="rcBox"></div></section>
 <section><h2>Puzzle</h2><div class="row"><button id="bImp">Import board</button><button id="bShare">Share puzzle</button><button id="bReset">Clear</button><button id="bPen">Pen colors</button><button id="bScheme">Marking: direct</button></div></section>
 <section><h2>Save and log</h2><div class="row"><button id="bSave">Save to file</button><button id="bLoadF">Load from file</button><button id="bLog">View log</button></div></section>
 <input type="file" id="fi" accept=".json,application/json" hidden>
@@ -133,7 +137,7 @@ const SAMPLES={
 . . . . . 1 . . . . . 2
 . 0 . . . . . . . 3 . .`};
 for(const k in SAMPLES)$('#smp').add(new Option(k,k));
-let P,text='',layers,hist,hi,ev,clk,done,pending=false,flagMode=false,toastT,pal=null,PN=7,presetId='default',customPal=null;
+let P,text='',layers,hist,hi,ev,clk,done,pending=false,flagMode=false,toastT,pal=null,PN=7,presetId='default',customPal=null,rc=null,rcLast='';
 const newLayer=()=>({m:{},root:null,flags:[],fl:{}}),snap=()=>JSON.stringify(layers);
 function log(type,d={}){const w=Date.now();
   if(done&&type!='finish'){if(!MOVES.has(type)&&type!='undo'&&type!='redo'){ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d});return}done=false;clk.w=w}clk.ms=clk.w?clk.ms+Math.min(w-clk.w,GAP):0;clk.w=w;ev.push({ms:clk.ms,w,type,depth:layers.length-1,...d})}
@@ -173,7 +177,7 @@ function openInfo(){const nm=pName(),ex=pExtra(),pub=ex.filter(p=>!p.spoiler),sp
   $('#inSpBtn').textContent='Show '+sp.length+' spoiler section'+(sp.length>1?'s':'');$('#inSpBox').hidden=!sp.length;
   $('#inSpBtn').onclick=()=>{$('#inSp').innerHTML=sp.map(secHtml).join('');$('#inSpBox').hidden=true;log('info',{spoilers:true,keys:sp.map(p=>p.key)});save()};
   log('info',{spoilers:false,keys:pub.map(p=>p.key)});save();$('#info').showModal()}
-function reset(s){P=parse(s);text=s.trim();layers=[newLayer()];hist=[snap()];hi=0;ev=[];clk={ms:0,w:0};done=false;pending=flagMode=false;showProps()}
+function reset(s){P=parse(s);text=s.trim();layers=[newLayer()];hist=[snap()];hi=0;ev=[];clk={ms:0,w:0};done=false;rc=null;rcLast='';pending=flagMode=false;showProps()}
 function load(s){reset(s);log('load',{rows:P.rows,cols:P.cols,board:text});save();draw()}
 // save = the event list only; state is rebuilt by replaying it (same path as Load from file)
 function save(){try{localStorage.setItem('cvn',JSON.stringify({text,ev}))}catch{}}
@@ -227,7 +231,7 @@ function draw(){
   const g=$('#grid'),top=layers[layers.length-1],vw=document.documentElement.clientWidth||innerWidth,W=innerWidth>1000?vw-32-48-300:vw-32;
   g.style.setProperty('--s',Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)))+'px');
   g.style.gridTemplateColumns=`repeat(${P.cols},var(--s))`;g.classList.toggle('fm',flagMode);
-  let h='';
+  let h='';const hl=rcHl();
   P.cells.forEach((k,c)=>{
     let inner='';const e=eff(c);
     if(k!==null)inner=`<div class="clue${satisfied(c)?' done':''}">${k}</div>`;
@@ -236,7 +240,7 @@ function draw(){
     layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(i)})"></i>`}
       if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(L.fl[c].pen)})"></i>`}});
     if(top.flags.includes(c))inner+='<i class="flag"></i>';
-    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}" data-c="${c}">${inner}</div>`});
+    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${hl.has(c)?' hl':''}" data-c="${c}">${inner}</div>`});
   g.innerHTML=h;
   const d=layers.length-1;
   let s=`<b>Pen: <span style="color:var(--p${penIdx(d)})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
@@ -247,7 +251,7 @@ function draw(){
   $('#status').innerHTML=s;
   $('#bUndo').disabled=hi<1;$('#bRedo').disabled=hi>=hist.length-1;
   $('#bClose').disabled=$('#bAb').disabled=d<1;
-  $('#bGuess').classList.toggle('on',pending);$('#bFlag').classList.toggle('on',flagMode)}
+  $('#bGuess').classList.toggle('on',pending);$('#bFlag').classList.toggle('on',flagMode);renderRC()}
 // ---- pen colors ----
 const DEFAULT_PAL={light:'#1f5fd0,#d33a2c,#2e8b57,#8a4fc7,#cf7f0a,#de65bb,#1f99c7',dark:'#6ea0ff,#ff7b6b,#58c486,#bb8cf0,#f0a640,#fabae4,#8bdffa'};   // the theme's --p0..--p6 in shared.css (test/pentest.js checks they match)
 // Each set has a light and a dark variant, chosen separately (they may even differ in length); pens 1 and 2 are each set's best-separated pair.
@@ -365,24 +369,63 @@ $('#ntCancel').onclick=()=>$('#nt').close();
 $('#ntOk').onclick=()=>{const t=$('#ntText').value.trim();$('#nt').close();if(t){log('note',{text:t});save();msg('Note logged.')}};
 function checkRules(){ // rule check of the board as drawn (unmarked cells count as unshaded); no shaded cell at all is connected too, as on the rules page
   const R=P.rows,C=P.cols,sh=P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1),at=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sh[r*C+c];
-  const blocks=[],bad=[];
+  const blocks=[],bad=[],badSeen=[];
   for(let r=0;r<R-1;r++)for(let c=0;c<C-1;c++)if(at(r,c)&&at(r+1,c)&&at(r,c+1)&&at(r+1,c+1))blocks.push([r,c]);
-  P.cells.forEach((k,i)=>{if(typeof k!='number')return;const r0=(i/C)|0,c0=i%C;let got=0;
-    for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=r0+dr,c=c0+dc;at(r,c);r+=dr,c+=dc)got++;
-    if(got!=k)bad.push([r0,c0,k,got])});
-  const seen=new Set();let comps=0;
-  sh.forEach((v,i)=>{if(!v||seen.has(i))return;comps++;const st=[i];seen.add(i);
-    while(st.length){const j=st.pop(),r=(j/C)|0,c=j%C;for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(r+dr)*C+c+dc;
-      if(at(r+dr,c+dc)&&!seen.has(n)){seen.add(n);st.push(n)}}}});
+  P.cells.forEach((k,i)=>{if(typeof k!='number')return;const r0=(i/C)|0,c0=i%C,cs=[];let got=0;
+    for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=r0+dr,c=c0+dc;at(r,c);r+=dr,c+=dc){got++;cs.push(r*C+c)}
+    if(got!=k){bad.push([r0,c0,k,got]);badSeen.push(cs)}});
+  const seen=new Set(),pieces=[];let comps=0;
+  sh.forEach((v,i)=>{if(!v||seen.has(i))return;comps++;const st=[i],grp=[];seen.add(i);
+    while(st.length){const j=st.pop(),r=(j/C)|0,c=j%C;grp.push(j);for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(r+dr)*C+c+dc;
+      if(at(r+dr,c+dc)&&!seen.has(n)){seen.add(n);st.push(n)}}}pieces.push(grp)});
   const shaded=sh.filter(Boolean).length,unmarked=P.cells.filter((k,i)=>k===null&&!eff(i)).length;
-  return{ok:!blocks.length&&!bad.length&&comps<=1,shaded,groups:comps,blocks2x2:blocks,badClues:bad,unmarked}}
+  return{ok:!blocks.length&&!bad.length&&comps<=1,shaded,groups:comps,blocks2x2:blocks,badClues:bad,unmarked,pieces,badSeen}}
+function ruleCheck(){try{const f=checkRules(),{pieces,badSeen,...check}=f;return{check,detail:{pieces,badSeen}}}catch(e){return{check:{error:String(e)},detail:null}}}
+// Rule check report: a snapshot taken at Finish (not a status). It stays through board changes and is marked outdated when the shaded cells differ from the ones it checked.
+const ruleSig=()=>P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1?'#':'.').join('');
+const newRc=r=>({sig:ruleSig(),check:r.check,detail:r.detail,worlds:layers.length-1,open:false,act:null});
+const RC_CAP=5,s_=n=>n==1?'':'s',rowCol=c=>`row ${(c/P.cols|0)+1}, col ${c%P.cols+1}`;
+function rcItems(){const C=P.cols,d=rc.detail,ck=rc.check;   // each item: cells to highlight, first cell (for the row/col hint), reading order
+  return{p:d.pieces.map(g=>({cells:g,first:Math.min(...g)})).sort((a,b)=>b.cells.length-a.cells.length||a.first-b.first),
+    b:ck.blocks2x2.map(([r,c])=>({cells:[r*C+c,r*C+c+1,(r+1)*C+c,(r+1)*C+c+1],first:r*C+c})),
+    k:ck.badClues.map(([r,c,k,got],i)=>({cells:[r*C+c,...d.badSeen[i]],first:r*C+c,k,got}))}}
+function rcHl(){const s=new Set();if(!rc||!rc.open||!rc.act||!rc.detail)return s;
+  const [t,n]=rc.act.split(':'),it=rcItems()[t];if(!it)return s;
+  (n=='x'?it.slice(RC_CAP):it[+n]?[it[+n]]:[]).forEach(x=>x.cells.forEach(c=>s.add(c)));return s}
+function rcList(t,items,text,more,sub){const on=k=>rc.act==k?' on':'';
+  let h=items.slice(0,RC_CAP).map((x,i)=>`<button class="rcb${sub?' rcsub':''}${on(t+':'+i)}" data-k="${t}:${i}" aria-pressed="${rc.act==t+':'+i}">${text(x)} <small>(${rowCol(x.first)})</small></button>`).join('');
+  if(items.length>RC_CAP){const n=items.length-RC_CAP;h+=`<button class="rcb${sub?' rcsub':''}${on(t+':x')}" data-k="${t}:x" aria-pressed="${rc.act==t+':x'}">${n} more ${more(n)}</button>`}
+  return h}
+function renderRC(){const sec=$('#rc');
+  if(!rc){sec.hidden=true;$('#grid').classList.toggle('old',false);rcLast='';return}
+  sec.hidden=false;const old=ruleSig()!==rc.sig,ck=rc.check;
+  $('#rcOld').textContent=old?'Outdated: the board differs from the one checked.':'';
+  $('#grid').classList.toggle('old',old);
+  let h;
+  if(ck.error||!rc.detail)h='The check could not run.';
+  else{const it=rcItems();
+    h=ck.ok?'<b>✓ Valid</b>':`<div class="row"><b>✗ Invalid</b><button data-k="show" aria-expanded="${rc.open}">${rc.open?'Hide':'Show what’s wrong'}</button></div>`;
+    if(!ck.ok&&rc.open){
+      if(it.p.length>1)h+=`<div class="rch">Canal is in ${it.p.length} pieces</div>`+rcList('p',it.p,x=>`${x.cells.length} cell${s_(x.cells.length)}`,n=>'pieces',true);
+      h+=rcList('b',it.b,()=>'2x2 shaded block',n=>`2x2 block${s_(n)}`)+rcList('k',it.k,x=>`Clue ${x.k} sees ${x.got} shaded cell${s_(x.got)}`,n=>`clue${s_(n)}`)}
+    const notes=[];
+    if(ck.unmarked>0)notes.push(`${ck.unmarked} cell${ck.unmarked==1?' is':'s are'} unmarked. The check counts ${ck.unmarked==1?'it':'them'} as unshaded.`);
+    if(rc.worlds>0)notes.push(`${rc.worlds} guess world${rc.worlds==1?' is':'s are'} still open. The check includes ${rc.worlds==1?'its':'their'} marks.`);
+    if(notes.length)h+=`<div class="rcn"><b>${notes.length==1?'Note':'Notes'}</b>${notes.map(n=>`<p>${n}</p>`).join('')}</div>`}
+  if(h!==rcLast){rcLast=h;$('#rcBox').innerHTML=h}}
+function rcClick(k){if(!rc)return;
+  if(k=='show'){rc.open=!rc.open;if(rc.open){log('rulecheck',{spoilers:true,outdated:ruleSig()!==rc.sig});save()}else rc.act=null}
+  else rc.act=rc.act==k?null:k;
+  draw();const b=$('#rcBox').querySelector(`[data-k="${k}"]`);if(b&&b.focus)b.focus()}   // draw() rebuilds the buttons: keep the keyboard focus
+$('#rcBox').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)rcClick(b.dataset.k)};
 function finish(){
-  let check;try{check=checkRules()}catch(e){check={error:String(e)}}
+  const rr=ruleCheck(),check=rr.check;
   const row=r=>[...Array(P.cols)].map((_,c)=>{const i=r*P.cols+c,e=eff(i);return P.cells[i]!==null?P.cells[i]:e?(e[0]==1?'#':'.'):'-'}).join(' ');
   const base=[...Array(P.rows)].map((_,r)=>[...Array(P.cols)].map((_,c)=>{const i=r*P.cols+c,v=layers[0].m[i];return P.cells[i]!==null?'c':v==1?'#':v==2?'.':'?'}).join('')).join('/');
   log('finish',{solved:[...Array(P.rows)].map((_,r)=>row(r)).join('\n'),baseOnly:base,openWorlds:layers.length-1,check});
-  done=true;save();draw();msg('Finished. Save to file or copy the log to share it.')}
-$('#bFin').onclick=()=>{if(done)return;layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
+  done=true;rc=newRc(rr);save();draw();msg('Finished. Save to file or copy the log to share it.')}
+$('#bFin').onclick=()=>{if(done){if(!rc){rc=newRc(ruleCheck());draw()}return}   // finished and unchanged: show the report again (after a load), no new finish event
+  layers.length>1?ask('A guess world is still open. Finish anyway?','Finish',finish):finish()};
 // Share puzzle: a link to this notebook that opens Import with the loaded puzzle and its properties (the board text as loaded, not the solving log).
 $('#bShare').onclick=async()=>msg(await copy(shareLink())?(location.protocol=='file:'?'Puzzle link copied. It points to a local file, so it only opens on this device.':'Puzzle link copied.'):'Copy blocked on this browser.');
 $('#bLog').onclick=()=>{$('#lgText').value=logJSON();$('#lgInfo').textContent=`${ev.length} events`;$('#lg').showModal()};
