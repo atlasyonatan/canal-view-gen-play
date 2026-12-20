@@ -95,6 +95,37 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
     q('#share').click();await sleep(20);
     ok('...Share copies a file: link to the sibling notebook and warns that it only opens on this device',c2.length==1&&c2[0].startsWith('file:///tmp/site/canal_view_notebook.html#p=')&&/only opens on this device/.test(q('#status').textContent));
     d2.window.close()}
+  {// ? clues toggle
+    const e3=[];const mk=pre=>new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',beforeParse(w3){w3.addEventListener('error',e=>e3.push(e.message));if(pre)w3.localStorage.setItem('cvg',JSON.stringify(pre))}});
+    const dm=mk(),qd=dm.window.document,q=s=>qd.querySelector(s);
+    ok('(? toggle) there is a toggle for ? clues, off by default, with the label',!!q('#qc')&&q('#qc').type=='checkbox'&&!q('#qc').checked&&/\? clues/.test(q('#qc').closest('label').textContent));
+    ok('(? toggle) the default preset still matches with it off',q('#preset').value.startsWith('10×10'));
+    q('#qc').checked=true;q('#qc').dispatchEvent(new dm.window.Event('input'));
+    ok('(? toggle) switching it on makes the form Custom and is saved',q('#preset').value=='Custom'&&JSON.parse(dm.window.localStorage.getItem('cvg')).qc===true);
+    q('#qc').checked=false;q('#qc').dispatchEvent(new dm.window.Event('input'));
+    ok('(? toggle) switching it off again finds the preset again',q('#preset').value.startsWith('10×10')&&JSON.parse(dm.window.localStorage.getItem('cvg')).qc===false);
+    q('#preset').value='8×8 (like B2)';q('#preset').dispatchEvent(new dm.window.Event('change'));
+    q('#qc').checked=true;q('#seed').value='71';q('#go').click();
+    ok('(? toggle) generating with it on finishes',await until(()=>!q('#res').hidden&&!q('#go').disabled)&&e3.length==0);
+    const circ=[...qd.querySelectorAll('#board .clue')].filter(x=>x.textContent=='?').length,nums=qd.querySelectorAll('#board .clue').length-circ;
+    const TX=q('#txt').value;
+    ok('(? toggle) the board shows the ? clues as circles, next to the numbers',circ>=1&&nums>=5&&qd.querySelectorAll('#board .c').length==64);
+    ok('(? toggle) the text has the ? in the board and records the setting and the count',TX.split('\n\n[')[0].split(/\s+/).filter(x=>x=='?').length==circ&&TX.includes('question_clues: true')&&TX.includes('? clues: '+circ));
+    ok('(? toggle) the meta line and stats say ? clues are on and how many',/\? clues allowed/.test(q('#meta').textContent)&&q('#stats').textContent.includes(`(${circ} with ?)`)&&q('#stats').textContent.includes(`${circ+nums} clues of 64`));
+    const h=q('#play').getAttribute('href'),back=dm.window.eval('boardStyle(linkDecode('+JSON.stringify(h.slice(h.indexOf('#p=')+3))+'),false)');
+    ok('(? toggle) the Play link carries the same text, ? included',back===TX);
+    q('#sol').click();ok('(? toggle) a ? is never shaded in the solution view',qd.querySelectorAll('#board .sh').length>10&&[...qd.querySelectorAll('#board .c')].every(c=>!(c.querySelector('.clue')&&c.querySelector('.sh'))));
+    dm.window.close();
+    // the saved setting comes back, and a last puzzle saved before this feature (no unknown list) still shows
+    const dr=mk({rows:'8',cols:'8',maxd:'2',mind:'1',bias:'8',flo:'50',fhi:'60',open:'50',sat:true,qc:true,seed:'71'}),rq=dr.window.document;
+    ok('(? toggle) a saved form with it on restores the checkbox',rq.querySelector('#qc').checked&&rq.querySelector('#preset').value=='Custom');
+    dr.window.close();
+    const CVe=require('../src/engine.js'),oldR=CVe.generate({rows:6,cols:6,seed:3,maxDepth:1});delete oldR.unknown;          // what an older page stored: no unknown list
+    const dl=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',beforeParse(w4){
+      w4.localStorage.setItem('cvg-last',JSON.stringify({r:oldR,S:{rows:6,cols:6,minDepth:0,maxDepth:1,interestBias:0,fill:[.38,.52],avoidSaturated:false,minOpen:0},secs:1}))}});
+    ok('(? toggle) a last puzzle saved before this feature (no unknown list, no setting) still shows',dl.window.document.querySelector('#res').hidden===false&&dl.window.document.querySelector('#board .clue')&&!/\? clues allowed/.test(dl.window.document.querySelector('#meta').textContent)&&dl.window.document.querySelector('#stats').textContent.includes(oldR.clues.length+' clues of 36'));
+    dl.window.close();
+  }
   ok('no script errors during the whole run',errs.length==0);
   console.log(fails?`\n${fails} FAILED`:'\nall UI tests passed');if(fails)process.exitCode=1;w.close();
 })();
