@@ -212,4 +212,83 @@ T('no seed given: one is drawn, reported, and reproduces the puzzle', () => {
   const g = gen({ rows: 6, cols: 6, maxDepth: 1 }); assert.ok(Number.isInteger(g.seed) && g.seed >= 0);
   const again = gen({ rows: 6, cols: 6, seed: g.seed, maxDepth: 1 }); assert.strictEqual(again.name, g.name); assert.strictEqual(again.text, g.text);
 });
+// ---------------------------------------------------------------- ? clues (unshaded, no number, but they still stop a view)
+const bruteQ = p => allCanals(p.rows, p.cols).filter(s => verify(p, s) && [...p.qs].every(i => s[i] === WH));    // independent checker + every ? unshaded
+const withQs = (p, s, rng, prob) => { const qs = new Set(); for (let i = 0; i < p.n; i++) if (s[i] === WH && !p.clues.has(i) && rng.random() < prob) qs.add(i); return new CV.Puzzle(p.rows, p.cols, p.clues, null, qs); };
+T('? cells: the solver finds exactly the brute-force solutions (5 sizes x 5 densities x 6, with ? on a share of the unclued white cells)', () => {
+  const rng = new CV.PyRandom(21); let withSome = 0;
+  for (const [R, C] of [[3, 3], [3, 4], [4, 4], [3, 5], [4, 5]]) for (const d of [0.0, 0.15, 0.3, 0.6, 1.0]) for (let k = 0; k < 6; k++) {
+    const [p0, s] = randomPuzzle(R, C, rng, d), p = withQs(p0, s, rng, 0.5); if (p.qs.size) withSome++;
+    assert.deepStrictEqual(keys(p.solutions(1e6)), keys(bruteQ(p)), `${R}x${C} clues ${[...p.clues]} ? ${[...p.qs]}`);
+    assert.ok(p.qs.size === 0 || bruteQ(p).some(x => key(x) === key(s)), 'the real canal still fits');
+  }
+  assert.ok(withSome > 50, 'enough boards actually had a ? (' + withSome + ')');
+});
+T('? cells: propagation is sound (a ? is unshaded from the start and nothing true is ever contradicted)', () => {
+  const rng = new CV.PyRandom(22);
+  for (const [R, C] of [[4, 4], [4, 5], [3, 6]]) for (let k = 0; k < 120; k++) {
+    const [p0, s] = randomPuzzle(R, C, rng, pick(rng, [0.2, 0.5])), p = withQs(p0, s, rng, 0.5), st = p.initialState();
+    for (const i of p.qs) assert.strictEqual(st[i], WH);
+    for (let i = 0; i < R * C; i++) if (st[i] === UNK && rng.random() < pick(rng, [0.0, 0.2, 0.5])) st[i] = s[i];
+    assert.ok(p.propagate(st));
+    for (let i = 0; i < R * C; i++) if (st[i] !== UNK) assert.strictEqual(st[i], s[i]);
+  }
+});
+T('? cells: a ? ends a clue\'s view, so a number whose only room is blocked by ? cells is a giveaway', () => {
+  const a = CV.Puzzle.parse('2 ? .\n. . .\n. . .'), b = CV.Puzzle.parse('2 . .\n. . .\n. . .');
+  assert.deepStrictEqual(CV.saturatedClues(a), [0]);          // right is blocked, only down is open and 2 needs both cells
+  assert.deepStrictEqual(CV.saturatedClues(b), []);
+});
+T('? cells: render and parse round-trip, and the profile and open share leave ? cells out of the free cells', () => {
+  const p = CV.Puzzle.parse('3 ? .\n. . 1\n? . .');
+  assert.deepStrictEqual([...p.clues], [[0, 3], [5, 1]]); assert.deepStrictEqual([...p.qs].sort(), [1, 6]);
+  assert.strictEqual(p.render(), '3 ? .\n. . 1\n? . .');
+  assert.strictEqual(CV.profile(p).questions, 2);
+  assert.strictEqual(CV.openShare(CV.Puzzle.parse('. ? .\n. . .\n. . .')), 1);         // nothing is known yet: every FREE cell is open, the ? is not a free cell
+  assert.ok(p.isClue(1) && p.isClue(0) && !p.isClue(2));
+  const q = p.hideNumber(0); assert.ok(!q.clues.has(0) && q.qs.has(0) && p.clues.has(0), 'hideNumber makes a new puzzle');
+  assert.ok(!q.without(0).qs.has(0) && !q.without(0).clues.has(0), 'without also removes a ?');
+});
+T('? clues setting: off is the default and changes nothing, on changes the name and is written into the settings', () => {
+  const a = gen({ rows: 6, cols: 6, seed: 3, maxDepth: 1 }), off = gen({ rows: 6, cols: 6, seed: 3, maxDepth: 1, questionClues: false });
+  assert.strictEqual(off.name, a.name); assert.strictEqual(off.text, a.text); assert.deepStrictEqual(a.unknown, []);
+  assert.ok(!/question_clues|\? clues/.test(CV.withProperties(a)), 'nothing about ? clues is written when the setting is off');
+  const on = gen({ rows: 6, cols: 6, seed: 3, maxDepth: 1, questionClues: true });
+  assert.notStrictEqual(on.name, a.name);
+  assert.strictEqual(on.name, gen({ rows: 6, cols: 6, seed: 3, maxDepth: 1, questionClues: true }).name);
+  const t = CV.withProperties(on); assert.ok(t.includes('question_clues: true') && t.includes(`? clues: ${on.unknown.length}`));
+});
+function checkQ(g, maxDepth, minDepth) {
+  const p = CV.Puzzle.parse(g.text), s = sol(g);
+  assert.deepStrictEqual([...p.qs].sort((x, y) => x - y), g.unknown);
+  assert.ok(g.unknown.every(i => s[i] === WH), 'a ? is never shaded in the solution');
+  assert.ok(verify(p, s));
+  assert.deepStrictEqual(p.solutions(2).map(key), [key(s)]);                          // unique, with the ? cells known to be unshaded
+  if (maxDepth !== null) { assert.ok(p.solves(maxDepth)); assert.ok(g.grade.depth <= maxDepth); }
+  if (minDepth > 0) assert.ok(!p.solves(minDepth - 1));
+  const need = q => maxDepth === null ? !q.isUnique(s) : !q.solves(maxDepth);
+  for (const i of p.clues.keys()) {                                                    // the ladder is exhausted: a number cannot go, and cannot shrink to a ?
+    assert.ok(need(p.without(i)), 'clue ' + i + ' is removable'); assert.ok(need(p.hideNumber(i)), 'clue ' + i + ' could be a ?');
+  }
+  for (const i of p.qs) assert.ok(need(p.without(i)), '? ' + i + ' is removable');
+}
+T('? clues on: small boards (4x5) equal the brute-force truth, with ? cells unshaded (8 seeds x depth 0, 1, any)', () => {
+  for (let seed = 0; seed < 8; seed++) for (const md of [0, 1, null]) {
+    const g = gen({ rows: 4, cols: 5, seed, maxDepth: md, questionClues: true });
+    assert.deepStrictEqual(bruteQ(CV.Puzzle.parse(g.text)).map(key), [key(sol(g))]); checkQ(g, md, 0);
+  }
+});
+T('? clues on: generic sizes are valid, unique, within the depth limits and cannot lose another clue', () => {
+  for (const [R, C, md, mn] of [[5, 5, 0, 0], [6, 6, 1, 0], [6, 7, 1, 1], [7, 5, null, 0], [8, 8, 1, 1]])
+    checkQ(gen({ rows: R, cols: C, seed: R * 10 + C, maxDepth: md, minDepth: mn, questionClues: true }), md, mn);
+});
+T('? clues on: the setting really produces ? cells (several recipes, at least one ? in most of 12 seeds)', () => {
+  let some = 0;
+  for (let seed = 60; seed < 72; seed++) {
+    const g = gen({ rows: 8, cols: 8, seed, maxDepth: 2, minDepth: 1, interestBias: 0.8, fill: [0.5, 0.6], avoidSaturated: true, minOpen: 0.5, questionClues: true });
+    checkQ(g, 2, 1); if (g.unknown.length) some++;
+  }
+  assert.ok(some >= 6, 'seeds with a ?: ' + some);
+});
+
 done('engine');

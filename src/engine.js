@@ -140,6 +140,7 @@ function puzzleName(rows, cols, s) {
     max_solutions: '1', max_diff: '0', ambiguity_window: '0', fill_lo: F(s.fill[0]), fill_hi: F(s.fill[1]),
     loop_prob: F(s.loopProb), snake: F(s.snake),
   };
+  if (s.questionClues) e.question_clues = '1';          // only when on: every name made without it stays the same
   const key = `canal-view-name-v${NAME_VERSION}|rows=${rows}|cols=${cols}|` +
     Object.keys(e).sort().map(k => `${k}=${e[k]}`).join('|');
   const d = sha256(new TextEncoder().encode(key));
@@ -169,8 +170,9 @@ function runTotal(rows, cols, sol, i) {
 
 // ---------- puzzle: propagation, exact search, guess-depth reasoning ----------
 class Puzzle {
-  constructor(rows, cols, clues, geo) {
+  constructor(rows, cols, clues, geo, qs) {
     this.rows = rows; this.cols = cols; this.n = rows * cols; this.clues = clues;     // clues: Map cell -> number
+    this.qs = qs || new Set();                // cells holding a ? clue: unshaded, no number, but they still stop a view
     geo = geo || makeGeo(rows, cols); this.geo = geo; this.nbrs = geo.nbrs; this.windows = geo.windows;
     this.clueData = [];
     for (const [i, n] of clues) {
@@ -184,16 +186,18 @@ class Puzzle {
     }
   }
   isUnique(reference) { return this.solutions(2, { prefer: reference }).length === 1; }
-  static parse(text) {                     // plain board text: numbers are clues, anything else is a free cell
+  static parse(text) {                     // plain board text: numbers are clues, ? is a ? clue, anything else is a free cell
     const rows = text.trim().split(/\r?\n/).filter(l => l.trim()).map(l => l.trim().split(/\s+/));
     const R = rows.length, C = rows[0].length;
     if (rows.some(r => r.length !== C)) throw new Error('ragged puzzle text');
-    const clues = new Map();
-    rows.forEach((row, r) => row.forEach((t, c) => { if (/^\d+$/.test(t)) clues.set(r * C + c, Number(t)); }));
-    return new Puzzle(R, C, clues);
+    const clues = new Map(), qs = new Set();
+    rows.forEach((row, r) => row.forEach((t, c) => { if (/^\d+$/.test(t)) clues.set(r * C + c, Number(t)); else if (t === '?') qs.add(r * C + c); }));
+    return new Puzzle(R, C, clues, null, qs);
   }
-  without(cell) { const m = new Map(this.clues); m.delete(cell); return new Puzzle(this.rows, this.cols, m, this.geo); }
-  initialState() { const st = new Uint8Array(this.n); for (const i of this.clues.keys()) st[i] = WH; return st; }
+  without(cell) { const m = new Map(this.clues), q = new Set(this.qs); m.delete(cell); q.delete(cell); return new Puzzle(this.rows, this.cols, m, this.geo, q); }
+  hideNumber(cell) { const m = new Map(this.clues), q = new Set(this.qs); m.delete(cell); q.add(cell); return new Puzzle(this.rows, this.cols, m, this.geo, q); }   // number -> ?
+  isClue(i) { return this.clues.has(i) || this.qs.has(i); }
+  initialState() { const st = new Uint8Array(this.n); for (const i of this.clues.keys()) st[i] = WH; for (const i of this.qs) st[i] = WH; return st; }
 
   propagate(st) {
     for (;;) {
@@ -343,7 +347,7 @@ class Puzzle {
       const toks = [];
       for (let c = 0; c < this.cols; c++) {
         const i = r * this.cols + c; let t;
-        if (this.clues.has(i)) t = String(this.clues.get(i)); else if (solution && solution[i] === SH) t = '#'; else t = '.';
+        if (this.clues.has(i)) t = String(this.clues.get(i)); else if (this.qs.has(i)) t = '?'; else if (solution && solution[i] === SH) t = '#'; else t = '.';
         toks.push(t.padStart(w));
       }
       lines.push(toks.join(' '));
@@ -395,7 +399,7 @@ function saturatedClues(p) {
   for (const { i, n, rays } of p.clueData) {
     let mx = 0, dirs = 0;
     for (const ray of rays) {
-      let len = 0; while (len < ray.length && !p.clues.has(ray[len])) len++;
+      let len = 0; while (len < ray.length && !p.isClue(ray[len])) len++;
       mx += len; if (len) dirs++;
     }
     if (n >= mx || (n > 0 && dirs === 1)) bad.push(i);
@@ -403,7 +407,7 @@ function saturatedClues(p) {
   return bad;
 }
 function openShare(p) {
-  const free = []; for (let i = 0; i < p.n; i++) if (!p.clues.has(i)) free.push(i);
+  const free = []; for (let i = 0; i < p.n; i++) if (!p.isClue(i)) free.push(i);
   const st = p.closure(0);
   if (st === null || !free.length) return 1.0;
   let k = 0; for (const i of free) if (st[i] === UNK) k++;
@@ -413,7 +417,7 @@ function profile(p) {
   const vals = [...p.clues.values()].sort((a, b) => a - b);
   let edge = 0; for (const i of p.clues.keys()) { const r = (i / p.cols) | 0, c = i % p.cols; if (r === 0 || r === p.rows - 1 || c === 0 || c === p.cols - 1) edge++; }
   return { values: vals, big: vals.filter(v => v >= 4).length, ones: vals.filter(v => v === 1).length,
-           small: vals.filter(v => v === 2 || v === 3).length, edge };
+           small: vals.filter(v => v === 2 || v === 3).length, edge, questions: p.qs.size };
 }
 const exactOk = (p, ref) => p.isUnique(ref);
 const acceptable = (p, maxDepth, ref) => maxDepth == null ? exactOk(p, ref) : p.solves(maxDepth);
@@ -431,7 +435,11 @@ function attempt(S, rng, canal) {
     for (const i of white) key.set(i, S.interestBias * clueInterest(rows, cols, i, clues.get(i)) + (1 - S.interestBias) * 3 * rng.random());
     white.sort((a, b) => key.get(a) - key.get(b));            // stable: boring clues are offered for deletion first
   } else rng.shuffle(white);
-  for (const i of white) { const trial = puzzle.without(i); if (acceptable(trial, S.maxDepth, sol)) puzzle = trial; }
+  for (const i of white) {                                   // clue ladder: drop the clue; if that fails and ? clues are on, try hiding its number
+    const trial = puzzle.without(i);
+    if (acceptable(trial, S.maxDepth, sol)) { puzzle = trial; continue; }
+    if (S.questionClues) { const hid = puzzle.hideNumber(i); if (acceptable(hid, S.maxDepth, sol)) puzzle = hid; }
+  }
   if (S.avoidSaturated && saturatedClues(puzzle).length) return null;
   if (S.minOpen > 0 && openShare(puzzle) < S.minOpen) return null;
   if (S.minDepth > 0 && puzzle.solves(S.minDepth - 1)) return null;
@@ -444,7 +452,7 @@ function attempt(S, rng, canal) {
 function makeGenerator(settings, deps) {          // deps.randomCanal: test hook to inject canals
   const canal = (deps && deps.randomCanal) || randomCanal;
   const S = Object.assign({ maxDepth: 1, minDepth: 0, interestBias: 0, fill: [0.38, 0.52], avoidSaturated: false,
-                            minOpen: 0, loopProb: 0.15, snake: 0.6, maxAttempts: 100 }, settings);
+                            minOpen: 0, loopProb: 0.15, snake: 0.6, questionClues: false, maxAttempts: 100 }, settings);
   if (S.maxDepth != null && S.minDepth > S.maxDepth) throw new Error('min depth is larger than max depth');
   if (!(S.rows >= 3 && S.cols >= 3)) throw new Error('board is too small');
   let seed = S.seed; if (seed == null || seed === '' || Number.isNaN(seed)) seed = Math.floor(Math.random() * 4294967296);
@@ -461,7 +469,7 @@ function makeGenerator(settings, deps) {          // deps.randomCanal: test hook
       const ys = [].concat(...g.yields);
       return { status: 'ok', attempts: k, seed, name, settings: S,
         rows: S.rows, cols: S.cols, text: p.render(), solutionText: p.render(r.sol),
-        clues: [...p.clues.entries()], solution: Array.from(r.sol),
+        clues: [...p.clues.entries()], unknown: [...p.qs].sort((a, b) => a - b), solution: Array.from(r.sol),
         grade: { solved: g.solved, depth: g.depth, probeSteps: g.steps.length,
                  meanYield: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null },
         profile: profile(p), openShare: openShare(p), saturated: saturatedClues(p).length };
@@ -489,13 +497,13 @@ function propertySections(r, opts) {
     `rows: ${S.rows}`, `cols: ${S.cols}`, `seed: ${r.seed}`, `max_depth: ${S.maxDepth == null ? 'any' : S.maxDepth}`,
     `min_depth: ${S.minDepth}`, `interest_bias: ${fmtNum(S.interestBias)}`, `fill_min: ${fmtNum(S.fill[0])}`,
     `fill_max: ${fmtNum(S.fill[1])}`, `avoid_saturated: ${S.avoidSaturated ? 'true' : 'false'}`, `min_open: ${fmtNum(S.minOpen)}`,
-    `loops: ${fmtNum(S.loopProb)}`, `snake: ${fmtNum(S.snake)}`].join('\n')]);
+    `loops: ${fmtNum(S.loopProb)}`, `snake: ${fmtNum(S.snake)}`].concat(S.questionClues ? ['question_clues: true'] : []).join('\n')]);   // written only when on: absent = off
   if (opts.report) sections.push(['spoiler:generator-report', [
-    `clues: ${r.clues.length} of ${r.rows * r.cols}`,
+    `clues: ${r.clues.length + (r.unknown || []).length} of ${r.rows * r.cols}`,
     `guess depth: ${r.grade.solved ? r.grade.depth : r.grade.depth + '+ (logic alone does not finish)'}`,
     `clue values: ${p.values.join(' ')}`, `big clues (4 or more): ${p.big}`, `ones: ${p.ones}`, `twos and threes: ${p.small}`,
     `clues on the edge: ${p.edge}`, `giveaway clues: ${r.saturated}`,
-    `open after plain deduction: ${Math.round(r.openShare * 100)}%`, `attempts: ${r.attempts}`].join('\n')]);
+    `open after plain deduction: ${Math.round(r.openShare * 100)}%`, `attempts: ${r.attempts}`].concat(S.questionClues ? [`? clues: ${(r.unknown || []).length}`] : []).join('\n')]);
   return sections.map(([k, t]) => `[${k}]\n${t}`).join('\n\n');
 }
 const withProperties = (r, opts) => r.text + '\n\n' + propertySections(r, opts);
