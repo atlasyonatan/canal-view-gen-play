@@ -99,6 +99,12 @@ T('giveaway clue: a number with only one open direction is settled by itself (th
   assert.deepStrictEqual(CV.saturatedClues(CV.Puzzle.parse('. 2 . .\n. . . .\n. . . .\n. . . .')), []);   // an edge clue has three
   assert.deepStrictEqual(CV.saturatedClues(CV.Puzzle.parse('1 2 . .\n. . . .\n. . . .\n. . . .')), [0]);   // the 1 can only look down; the 2 still looks down and right
   assert.deepStrictEqual(CV.saturatedClues(CV.Puzzle.parse('. . . .\n. 0 . .\n. . . .\n. . . .')), []);   // a 0 with room is not counted (as before)
+  // ENGINE_VERSION 3: the four cells around ANOTHER 0 are unshaded from the start, so they end a view. This is the 11 of 10x10-falcon-ferret-eagle:
+  // the 0 settles the cells left of the 11 and below it, so the 11 only has 8 cells up and 3 to the right.
+  const falcon = CV.Puzzle.parse('. . . 7 . . . . . .\n. . . . . 4 . . . .\n? . . . . 5 . . . .\n. . . . . . . . 7 .\n. . . . . . . 10 . .\n. 6 2 . . 6 . . . 7\n. . . . 8 . . . . .\n7 . . . . . . . 7 .\n. . . . . . 11 . . .\n. . . 3 . 0 . . . .');
+  assert.deepStrictEqual(CV.saturatedClues(falcon), [86], 'the 11 is a giveaway; the 0 itself and every other clue are not');
+  assert.deepStrictEqual(CV.saturatedClues(CV.Puzzle.parse('. . . . .\n. . . . .\n. . 4 . .\n. . . . .\n. . . . 0')), []);       // a 0 far from the 4 changes nothing
+  assert.deepStrictEqual(CV.saturatedClues(CV.Puzzle.parse('. . . 0 .\n. . . . .\n. . . . .\n. . . . .\n. . . . .')), []);       // a lone 0: its own cells never block it
 });
 T('giveaway clue = exactly one way to split the number over the open directions (all clues of random boards)', () => {
   const ways = (n, L) => { const f = (k, left) => k === L.length ? (left === 0 ? 1 : 0) : Array.from({ length: L[k] + 1 }, (_, a) => f(k + 1, left - a)).reduce((x, y) => x + y, 0); return f(0, n); };
@@ -108,7 +114,8 @@ T('giveaway clue = exactly one way to split the number over the open directions 
     for (let i = 0; i < R * C; i++) if (rng.random() < 0.3) clues.set(i, rng.randbelow(7));
     const p = new CV.Puzzle(R, C, clues), bad = new Set(CV.saturatedClues(p));
     for (const { i, n, rays } of p.clueData) {
-      const L = rays.map(ray => { let k = 0; while (k < ray.length && !clues.has(ray[k])) k++; return k; });
+      const zeroAround = new Set(); for (const [z, v] of clues) if (v === 0 && z !== i) for (const w of p.nbrs[z]) zeroAround.add(w);      // known unshaded: they end a view like a clue
+      const L = rays.map(ray => { let k = 0; while (k < ray.length && !clues.has(ray[k]) && !zeroAround.has(ray[k])) k++; return k; });
       if (n > L.reduce((x, y) => x + y, 0)) continue;                     // not a satisfiable clue
       const forced = ways(n, L) === 1 && !(n === 0 && L.some(x => x > 0));
       assert.strictEqual(bad.has(i), forced, `board ${t} clue ${n} at ${i} lengths ${L}`); seen++; if (forced) giveaways++;

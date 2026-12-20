@@ -26,7 +26,7 @@ const until=async(f,ms=20000)=>{const t=Date.now();while(Date.now()-t<ms){if(f()
   ok('same name as the golden fixture',$('#name').textContent==='10x10-glacier-cypress-banjo');
   ok('same board as the recorded reference puzzle (golden)',$('#txt').value.startsWith(py+'\n\n[name]\n'));
   const T=()=>$('#txt').value,has=x=>T().includes(x);
-  ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 2')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
+  ok('text carries name, source, settings and report by default',has('[name]\n10x10-glacier-cypress-banjo')&&has('[source]\ngenerator: canal-view 3')&&has('[spoiler:generator-params]\nrows: 10')&&has('[spoiler:generator-report]\nclues: 17 of 100'));
   ok('Play link: a relative link to the notebook next to this page, same tab',/^canal_view_notebook\.html#p=/.test($('#play').getAttribute('href'))&&!$('#play').hasAttribute('target')&&$('#play').textContent==='Play');
   ok('Play link carries exactly the text shown (board plus all sections)',FRAG()===T()&&FRAG().startsWith(py+'\n\n[name]\n')&&FRAG().includes('[spoiler:generator-params]'));
   ok('the link is short and has no whitespace: the seed 208 puzzle with all sections fits in 700 characters (it was 1500)',!/[\s]/.test($('#play').getAttribute('href'))&&$('#play').getAttribute('href').length<700&&$('#play').getAttribute('href').startsWith('canal_view_notebook.html#p=4....0...1/...1...4../'));
