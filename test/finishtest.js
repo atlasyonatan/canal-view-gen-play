@@ -32,5 +32,12 @@ let e = finish([1, 11, 16]);
 h.ok('a run over shaded cells that then meets an unmarked one is counted whole: the 3 is satisfied', clue6(e) === undefined);
 
 let f = finish([]);
-h.ok('an empty board still fails the check (no shaded cells), without a dialog', f.check.ok === false && f.check.groups == 0 && !h.shown['#cf']);
+h.ok('this board with nothing shaded fails the check because its clues want shaded cells, without a dialog', f.check.ok === false && f.check.groups == 0 && f.check.badClues.length == 4 && !h.shown['#cf']);
+
+// no shaded cell at all is connected (rules page: all shaded cells must connect): the rules alone decide
+const finishBoard = board => { h.run(`load('${board}')`); h.run("$('#bFin').onclick()"); return h.run('ev[ev.length-1]'); };
+let g = finishBoard('. . .\\n. . .\\n. . .');
+h.ok('a board with no clues and nothing shaded is valid', g.check.ok === true && g.check.groups == 0 && g.check.shaded == 0 && g.check.unmarked == 9);
+let g0 = finishBoard('. 0 .\\n. . .');
+h.ok('...and so is one whose only clue is a 0', g0.check.ok === true && g0.check.groups == 0);
 h.done('finish');
