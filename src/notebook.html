@@ -31,11 +31,14 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #status{min-height:2.8em}
 #rcBox{display:flex;flex-direction:column;gap:6px}.tag{font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}.tag:empty{display:none}
-.rcv{font-size:16px}.rcsh{align-self:flex-start}.rcb{display:flex;align-items:center;gap:8px;text-align:left}.rcls{flex:none}.rcc{font-size:12px;color:var(--mute);margin-top:-2px}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
+.rcv{font-size:16px}.rcsh{align-self:flex-start}.rcsw{display:flex;flex-wrap:wrap;gap:6px}.rcc{font-size:12px;color:var(--mute);margin-top:-2px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
 .snw{position:relative;width:max-content}.snap{display:grid;border:2px solid var(--ink);background:var(--panel)}.sn{position:relative;display:block;width:var(--ss);height:var(--ss);box-shadow:inset 0 0 0 .5px var(--line)}
 .sn.s::before{content:"";position:absolute;inset:13%;border-radius:2px;background:color-mix(in srgb,var(--p0) 35%,var(--panel))}   /* softened: the thin lines and numbers need contrast on it */
+.sn.v::before,.snov .snv{--see:color-mix(in srgb,#f0a640 60%,var(--panel))}.sn.v::before{background:var(--see)}.snov .snv{fill:var(--see)}   /* the cells the chosen clue counts */
+.snap .sn button{position:absolute;inset:0;padding:0;border:0;border-radius:50%;background:none;font:inherit}   /* a wrong clue: the whole cell is the tap target */
+.sn button b{border-color:var(--err)}.sn button[aria-pressed="true"] b{background:var(--err);color:var(--panel)}
 .sn b{position:absolute;inset:9%;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 calc(var(--ss)*.42)/1 system-ui}
-.snov{position:absolute;left:2px;top:2px;pointer-events:none}.snov line{stroke:var(--ink);stroke-linecap:round}.snov text{fill:var(--ink);font-weight:700}.snov .snb{fill:color-mix(in srgb,var(--p0) 35%,var(--panel))}
+.snov{position:absolute;left:2px;top:2px;pointer-events:none}.snov line{stroke:var(--ink);stroke-linecap:round}.snov text{fill:var(--ink);font-weight:700}.snov .snd{fill:var(--ink)}
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 #plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .pr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px}
@@ -386,41 +389,34 @@ function checkRules(){ // rule check of the board as drawn (unmarked cells count
 function ruleCheck(){try{const f=checkRules(),{pieces,...check}=f;return{check,detail:{pieces}}}catch(e){return{check:{error:String(e)},detail:null}}}
 // Rule check report: a snapshot taken at Finish (not a status). It stays through board changes and is marked outdated when the shaded cells differ from the ones it checked.
 const ruleSig=()=>P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1?'#':'.').join('');
-const newRc=r=>({sig:ruleSig(),check:r.check,detail:r.detail,worlds:layers.length-1,open:false,act:null});
-const RC_CAP=5,s_=n=>n==1?'':'s',rowCol=c=>`row ${(c/P.cols|0)+1}, col ${c%P.cols+1}`;
-function rcItems(){const C=P.cols,d=rc.detail,ck=rc.check;   // sorted like the bullets; first = first cell in reading order (the row/col hint)
-  return{p:d.pieces.map(g=>({cells:g,first:Math.min(...g)})).sort((a,b)=>b.cells.length-a.cells.length||a.first-b.first),
-    b:ck.blocks2x2.map(([r,c])=>({r,c,first:r*C+c})),
-    k:ck.badClues.map(([r,c,k,got])=>({r,c,first:r*C+c,k,got}))}}
-const DASH=['','6 3.5','1.2 3.6','8 3 1.2 3'];   // line style of canal piece n: solid, dashed, dotted, dash-dot, then again
-const lineSample=n=>`<svg class="rcls" width="30" height="8" aria-hidden="true"><line x1="2" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"${DASH[n%4]?` stroke-dasharray="${DASH[n%4]}"`:''}/></svg>`;
-function rcList(t,items,text,more,sub){const on=k=>rc.act==k?' on':'';
-  let h=items.slice(0,RC_CAP).map((x,i)=>`<button class="rcb${sub?' rcsub':''}${on(t+':'+i)}" data-k="${t}:${i}" aria-pressed="${rc.act==t+':'+i}">${text(x,i)} <small>(${rowCol(x.first)})</small></button>`).join('');
-  if(items.length>RC_CAP){const n=items.length-RC_CAP;h+=`<button class="rcb${sub?' rcsub':''}${on(t+':x')}" data-k="${t}:x" aria-pressed="${rc.act==t+':x'}">${n} more ${more(n)}</button>`}
-  return h}
-// The report's picture: the board as checked (from the signature), drawn small, with the selected violation as an overlay. Nothing is ever drawn on the play board.
-// Canal: a graph per piece (cell centers joined), a line style and a number per piece. 2x2: an X across the four centers. Clue: rays from the clue's edge to the cells it counts, each counted cell numbered 1, 2, 3...
-function rcSnap(it){const R=P.rows,C=P.cols,S=Math.max(14,Math.min(30,Math.floor(280/C))),sg=rc.sig,sh=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sg[r*C+c]=='#',
-    ctr=(r,c)=>[(c+.5)*S,(r+.5)*S],lw=Math.max(1.4,S*.06),[t,n]=rc.act?rc.act.split(':'):[];
-  let lines='',marks='';
-  const line=(a,b,w,dash)=>lines+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:''}/>`,
-    lab=(r,c,txt,fs)=>{const [x,y]=ctr(r,c);marks+=`<circle class="snb" cx="${x}" cy="${y}" r="${+(fs*.62).toFixed(1)}"/><text x="${x}" y="${+(y+fs*.36).toFixed(1)}" text-anchor="middle" font-size="${+fs.toFixed(1)}">${txt}</text>`};
-  const sel=list=>n=='all'&&t=='p'?list.map((x,i)=>i):n=='x'?list.map((x,i)=>i).slice(RC_CAP):list[+n]?[+n]:[];
-  if(t=='p')sel(it.p).forEach(i=>{const x=it.p[i],set=new Set(x.cells);
-    x.cells.forEach(c=>{const r=(c/C)|0,cc=c%C;
-      if(cc<C-1&&set.has(c+1))line(ctr(r,cc),ctr(r,cc+1),lw,DASH[i%4]);
-      if(set.has(c+C))line(ctr(r,cc),ctr(r+1,cc),lw,DASH[i%4])});
-    lab((x.first/C)|0,x.first%C,i+1,S*.34)});
-  if(t=='b')sel(it.b).forEach(i=>{const {r,c}=it.b[i];line(ctr(r,c),ctr(r+1,c+1),S*.09);line(ctr(r,c+1),ctr(r+1,c),S*.09)});
-  if(t=='k')sel(it.k).forEach(i=>{const {r:cr,c:cc}=it.k[i],[x0,y0]=ctr(cr,cc);let cnt=0;
-    [[-1,0],[0,1],[1,0],[0,-1]].forEach(([dr,dc])=>{let r=cr+dr,c=cc+dc;const cells=[];
-      while(sh(r,c)){cells.push([r,c]);r+=dr;c+=dc}
-      if(!cells.length)return;
-      const [x1,y1]=ctr(...cells[cells.length-1]);line([x0+dc*S*.43,y0+dr*S*.43],[x1,y1],lw);
-      cells.forEach(([r2,c2])=>lab(r2,c2,++cnt,S*.3))})});
+const rcView=()=>({show:{p:true,b:true,k:true},sel:null});   // opened: every overlay on, no clue chosen
+const newRc=r=>({sig:ruleSig(),check:r.check,detail:r.detail,worlds:layers.length-1,open:false,...rcView()});
+const s_=n=>n==1?'':'s',rowCol=c=>`row ${(c/P.cols|0)+1}, col ${c%P.cols+1}`;
+function rcItems(){const C=P.cols,d=rc.detail,ck=rc.check;   // canal pieces (cell lists), 2x2 blocks (top-left cells), wrong clues (in reading order)
+  return{p:d.pieces,b:ck.blocks2x2.map(([r,c])=>({r,c})),k:ck.badClues.map(([r,c,k,got])=>({r,c,first:r*C+c,k,got}))}}
+// The report's picture: the board as checked (from the signature), drawn small. Nothing is ever drawn on the play board.
+// Canal (2+ pieces): cell centers joined by dotted lines, a dot for a one-cell piece. 2x2: a small X on the corner the four cells share.
+// Clue: a wrong clue is a button with a red ring; chosen, it is filled, and the cells it counts are tinted and numbered 1, 2, 3... (up, right, down, left).
+function rcSnap(it){const R=P.rows,C=P.cols,S=Math.max(14,Math.min(30,Math.floor((($('#rcBox').clientWidth||364)-28)/C))),sg=rc.sig,sh=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sg[r*C+c]=='#',
+    ctr=(r,c)=>[(c+.5)*S,(r+.5)*S],f=v=>+v.toFixed(1),lw=Math.max(1.4,S*.06),on=rc.show;
+  let marks='';
+  const line=(a,b,cls,w,dash)=>marks+=`<line class="${cls}" x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke-width="${f(w)}"${dash?` stroke-dasharray="${dash}"`:''}/>`,
+    dot=([x,y],r,cls)=>marks+=`<circle class="${cls}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}"/>`;
+  if(on.p&&it.p.length>1)it.p.forEach(cells=>{const set=new Set(cells),dash=`${f(lw*2/3)} ${f(lw*2)}`;
+    if(cells.length==1)return dot(ctr((cells[0]/C)|0,cells[0]%C),S*.1,'snd');
+    cells.forEach(i=>{const r=(i/C)|0,c=i%C;
+      if(c<C-1&&set.has(i+1))line(ctr(r,c),ctr(r,c+1),'snc',lw,dash);
+      if(set.has(i+C))line(ctr(r,c),ctr(r+1,c),'snc',lw,dash)})});
+  if(on.b)it.b.forEach(({r,c})=>{const x=(c+1)*S,y=(r+1)*S,a=S/6,w=Math.max(1.6,S*.083);line([x-a,y-a],[x+a,y+a],'snx',w);line([x+a,y-a],[x-a,y+a],'snx',w)});
+  const k=on.k?it.k[rc.sel]:null,seen=new Set();
+  if(k)[[-1,0],[0,1],[1,0],[0,-1]].forEach(([dr,dc])=>{for(let r=k.r+dr,c=k.c+dc;sh(r,c);r+=dr,c+=dc){seen.add(r*C+c);
+    const [x,y]=ctr(r,c),fs=S*.37;dot([x,y],S*.25,'snv');marks+=`<text x="${f(x)}" y="${f(y+fs*.36)}" text-anchor="middle" font-size="${f(fs)}">${seen.size}</text>`}});
   let cells='';
-  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c;cells+=`<i class="sn${sg[i]=='#'?' s':''}">${P.cells[i]!==null?`<b>${P.cells[i]}</b>`:''}</i>`}
-  return `<div class="snw"><div class="snap" style="--ss:${S}px;grid-template-columns:repeat(${C},${S}px)" role="img" aria-label="The board as checked">${cells}</div><svg class="snov" width="${C*S}" height="${R*S}" viewBox="0 0 ${C*S} ${R*S}" aria-hidden="true">${lines}${marks}</svg></div><div class="rcc">Board as checked</div>`}
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,n=on.k?it.k.findIndex(x=>x.first==i):-1,x=it.k[n];
+    const num=P.cells[i]!==null?`<b>${P.cells[i]}</b>`:'';
+    cells+=`<i class="sn${sg[i]=='#'?' s':''}${seen.has(i)?' v':''}">${n<0?num:`<button data-k="k:${n}" aria-pressed="${rc.sel===n}" aria-label="Clue ${x.k} sees ${x.got} shaded cell${s_(x.got)} (${rowCol(i)})">${num}</button>`}</i>`}
+  const cap=k?`Clue ${k.k} sees ${k.got} shaded cell${s_(k.got)} (${rowCol(k.first)}).`:on.k&&it.k.length?'Tap a red clue to see what it sees.':'Board as checked';
+  return `<div class="snw"><div class="snap" style="--ss:${S}px;grid-template-columns:repeat(${C},${S}px)" role="group" aria-label="The board as checked">${cells}</div><svg class="snov" width="${C*S}" height="${R*S}" viewBox="0 0 ${C*S} ${R*S}" aria-hidden="true">${marks}</svg></div><div class="rcc">${cap}</div>`}
 function renderRC(){const sec=$('#rc');
   if(!rc){sec.hidden=true;rcLast='';$('#rcBox').innerHTML='';$('#rcOld').textContent='';return}
   sec.hidden=false;const old=ruleSig()!==rc.sig,ck=rc.check;
@@ -429,20 +425,21 @@ function renderRC(){const sec=$('#rc');
   if(ck.error||!rc.detail)h='The check could not run.';
   else{const it=rcItems();
     h=ck.ok?'<b class="rcv">✓ Valid</b>':`<b class="rcv">✗ Invalid</b><button class="rcsh" data-k="show" aria-expanded="${rc.open}">${rc.open?'Hide':'Show what’s wrong'}</button>`;
-    if(!ck.ok&&rc.open){
-      h+=rcSnap(it);
-      if(it.p.length>1)h+=`<button class="rcb${rc.act=='p:all'?' on':''}" data-k="p:all" aria-pressed="${rc.act=='p:all'}">Canal is in ${it.p.length} pieces</button>`+rcList('p',it.p,(x,i)=>`<b>${i+1}</b>${lineSample(i)}${x.cells.length} cell${s_(x.cells.length)}`,n=>'pieces',true);
-      h+=rcList('b',it.b,()=>'2x2 shaded block',n=>`2x2 block${s_(n)}`)+rcList('k',it.k,x=>`Clue ${x.k} sees ${x.got} shaded cell${s_(x.got)}`,n=>`clue${s_(n)}`)}
+    if(!ck.ok&&rc.open){   // one switch per broken rule, above the picture so nothing that is pressed ever moves
+      const sw=(t,n,label)=>n?`<button class="${rc.show[t]?'on':''}" data-k="${t}" aria-pressed="${rc.show[t]}">${label}</button>`:'';
+      h+=`<div class="rcsw">${sw('p',it.p.length>1,`Canal: ${it.p.length} pieces`)+sw('b',it.b.length,`2x2: ${it.b.length} block${s_(it.b.length)}`)+sw('k',it.k.length,`Clues: ${it.k.length} wrong`)}</div>`+rcSnap(it)}
     const notes=[];
     if(ck.unmarked>0)notes.push(`${ck.unmarked} cell${ck.unmarked==1?' is':'s are'} unmarked. The check counts ${ck.unmarked==1?'it':'them'} as unshaded.`);
     if(rc.worlds>0)notes.push(`${rc.worlds} guess world${rc.worlds==1?' is':'s are'} still open. The check includes ${rc.worlds==1?'its':'their'} marks.`);
     if(notes.length)h+=`<div class="rcn"><b>${notes.length==1?'Note':'Notes'}</b>${notes.map(n=>`<p>${n}</p>`).join('')}</div>`}
   if(h!==rcLast){rcLast=h;$('#rcBox').innerHTML=h}}
-function rcClick(k){if(!rc)return;
-  if(k=='show'){rc.open=!rc.open;if(rc.open){log('rulecheck',{spoilers:true,outdated:ruleSig()!==rc.sig});save()}else rc.act=null}
-  else rc.act=rc.act==k?null:k;
-  draw();const b=$('#rcBox').querySelector(`[data-k="${k}"]`);if(b&&b.focus)b.focus()}   // draw() rebuilds the buttons: keep the keyboard focus
-$('#rcBox').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)rcClick(b.dataset.k)};
+function rcClick(k,keys=true){if(!rc)return;
+  const [t,n]=k.split(':');
+  if(k=='show'){rc.open=!rc.open;Object.assign(rc,rcView());if(rc.open){log('rulecheck',{spoilers:true,outdated:ruleSig()!==rc.sig});save()}}
+  else if(n===undefined){rc.show[t]=!rc.show[t];if(t=='k')rc.sel=null}
+  else rc.sel=rc.sel===+n?null:+n;
+  draw();if(keys){const b=$('#rcBox').querySelector(`[data-k="${k}"]`);if(b&&b.focus)b.focus()}}   // draw() rebuilds the buttons: a keyboard user keeps the focus (a tap leaves no focus ring behind)
+$('#rcBox').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(b)rcClick(b.dataset.k,!e.detail)};
 function finish(){
   const rr=ruleCheck(),check=rr.check;
   const row=r=>[...Array(P.cols)].map((_,c)=>{const i=r*P.cols+c,e=eff(i);return P.cells[i]!==null?P.cells[i]:e?(e[0]==1?'#':'.'):'-'}).join(' ');
