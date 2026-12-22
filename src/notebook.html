@@ -7,7 +7,7 @@
 /*PALETTE*/
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(300px,1fr);gap:24px;align-items:start;min-height:calc(100vh - var(--nav));min-height:calc(100dvh - var(--nav));padding:16px 16px max(16px,env(safe-area-inset-bottom))}
-#grid{display:grid;position:relative;border:2px solid var(--ink);background:var(--panel);user-select:none;-webkit-user-select:none;grid-column:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#grid{display:grid;border:2px solid var(--ink);background:var(--panel);user-select:none;-webkit-user-select:none;grid-column:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 /*CELLS*/
 .clue.done{opacity:.35}
 .ring{position:absolute;inset:1px;border:2px solid currentColor;border-radius:50%;pointer-events:none}
@@ -31,8 +31,11 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px sol
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 #status{min-height:2.8em}
 #rcBox{display:flex;flex-direction:column;gap:6px}.tag{font-weight:400;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}.tag:empty{display:none}
-.rcv{font-size:16px}.rcsh{align-self:flex-start}.rcb{text-align:left}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
-.hlo{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.hlo path{fill:none;stroke:var(--mute);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#grid.old .hlo{opacity:.35}
+.rcv{font-size:16px}.rcsh{align-self:flex-start}.rcb{display:flex;align-items:center;gap:8px;text-align:left}.rcls{flex:none}.rcc{font-size:12px;color:var(--mute);margin-top:-2px}.rcb.on small{color:inherit}.rcb small{color:var(--mute)}.rcsub{margin-left:14px}.rch{margin-top:4px}.rcn{margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}.rcn p{margin:4px 0 0}
+.snw{position:relative;width:max-content}.snap{display:grid;border:2px solid var(--ink);background:var(--panel)}.sn{position:relative;display:block;width:var(--ss);height:var(--ss);box-shadow:inset 0 0 0 .5px var(--line)}
+.sn.s::before{content:"";position:absolute;inset:13%;border-radius:2px;background:color-mix(in srgb,var(--p0) 35%,var(--panel))}   /* softened: the thin lines and numbers need contrast on it */
+.sn b{position:absolute;inset:9%;border:2px solid var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 calc(var(--ss)*.42)/1 system-ui}
+.snov{position:absolute;left:2px;top:2px;pointer-events:none}.snov line{stroke:var(--ink);stroke-linecap:round}.snov text{fill:var(--ink);font-weight:700}.snov .snb{fill:color-mix(in srgb,var(--p0) 35%,var(--panel))}
 .sw{width:16px;height:16px;border-radius:4px;display:inline-block}
 #plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .pr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px}
@@ -229,9 +232,9 @@ function satisfied(c){const k=P.cells[c],R=P.rows,C=P.cols;if(typeof k!='number'
   return n==k}
 function draw(){
   const g=$('#grid'),top=layers[layers.length-1],vw=document.documentElement.clientWidth||innerWidth,W=innerWidth>1000?vw-32-48-300:vw-32;
-  const S=Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)));g.style.setProperty('--s',S+'px');
+  g.style.setProperty('--s',Math.max(18,Math.min(64,Math.floor(W/P.cols),Math.floor((innerHeight-65)/P.rows)))+'px');
   g.style.gridTemplateColumns=`repeat(${P.cols},var(--s))`;g.classList.toggle('fm',flagMode);
-  let h='';const hl=rcHl();
+  let h='';
   P.cells.forEach((k,c)=>{
     let inner='';const e=eff(c);
     if(k!==null)inner=`<div class="clue${satisfied(c)?' done':''}">${k}</div>`;
@@ -240,8 +243,8 @@ function draw(){
     layers.forEach((L,i)=>{if(L.root&&L.root.c==c){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(i)})"></i>`}
       if(L.fl[c]){rg=true;inner+=`<i class="ring" style="color:var(--p${penIdx(L.fl[c].pen)})"></i>`}});
     if(top.flags.includes(c))inner+='<i class="flag"></i>';
-    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}${hl.has(c)?' hl':''}" data-c="${c}">${inner}</div>`});
-  g.innerHTML=h+hlSvg(hl,S);
+    h+=`<div class="c${k!==null?' k':''}${rg?' rg':''}" data-c="${c}">${inner}</div>`});
+  g.innerHTML=h;
   const d=layers.length-1;
   let s=`<b>Pen: <span style="color:var(--p${penIdx(d)})">●</span> guess depth ${d}</b>${done?' (finished)':''}`;
   if(pending)s+=scheme=='cycle'?(TOUCH?'<br>Tap the root cell: it starts shaded, tap again for unshaded.':'<br>Click the root cell: it starts shaded, click again for unshaded.')
@@ -369,53 +372,66 @@ $('#ntCancel').onclick=()=>$('#nt').close();
 $('#ntOk').onclick=()=>{const t=$('#ntText').value.trim();$('#nt').close();if(t){log('note',{text:t});save();msg('Note logged.')}};
 function checkRules(){ // rule check of the board as drawn (unmarked cells count as unshaded); no shaded cell at all is connected too, as on the rules page
   const R=P.rows,C=P.cols,sh=P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1),at=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sh[r*C+c];
-  const blocks=[],bad=[],badSeen=[];
+  const blocks=[],bad=[];
   for(let r=0;r<R-1;r++)for(let c=0;c<C-1;c++)if(at(r,c)&&at(r+1,c)&&at(r,c+1)&&at(r+1,c+1))blocks.push([r,c]);
-  P.cells.forEach((k,i)=>{if(typeof k!='number')return;const r0=(i/C)|0,c0=i%C,cs=[];let got=0;
-    for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=r0+dr,c=c0+dc;at(r,c);r+=dr,c+=dc){got++;cs.push(r*C+c)}
-    if(got!=k){bad.push([r0,c0,k,got]);badSeen.push(cs)}});
+  P.cells.forEach((k,i)=>{if(typeof k!='number')return;const r0=(i/C)|0,c0=i%C;let got=0;
+    for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]])for(let r=r0+dr,c=c0+dc;at(r,c);r+=dr,c+=dc)got++;
+    if(got!=k)bad.push([r0,c0,k,got])});
   const seen=new Set(),pieces=[];let comps=0;
   sh.forEach((v,i)=>{if(!v||seen.has(i))return;comps++;const st=[i],grp=[];seen.add(i);
     while(st.length){const j=st.pop(),r=(j/C)|0,c=j%C;grp.push(j);for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(r+dr)*C+c+dc;
       if(at(r+dr,c+dc)&&!seen.has(n)){seen.add(n);st.push(n)}}}pieces.push(grp)});
   const shaded=sh.filter(Boolean).length,unmarked=P.cells.filter((k,i)=>k===null&&!eff(i)).length;
-  return{ok:!blocks.length&&!bad.length&&comps<=1,shaded,groups:comps,blocks2x2:blocks,badClues:bad,unmarked,pieces,badSeen}}
-function ruleCheck(){try{const f=checkRules(),{pieces,badSeen,...check}=f;return{check,detail:{pieces,badSeen}}}catch(e){return{check:{error:String(e)},detail:null}}}
+  return{ok:!blocks.length&&!bad.length&&comps<=1,shaded,groups:comps,blocks2x2:blocks,badClues:bad,unmarked,pieces}}
+function ruleCheck(){try{const f=checkRules(),{pieces,...check}=f;return{check,detail:{pieces}}}catch(e){return{check:{error:String(e)},detail:null}}}
 // Rule check report: a snapshot taken at Finish (not a status). It stays through board changes and is marked outdated when the shaded cells differ from the ones it checked.
 const ruleSig=()=>P.cells.map((k,i)=>k===null&&(eff(i)||[0])[0]==1?'#':'.').join('');
 const newRc=r=>({sig:ruleSig(),check:r.check,detail:r.detail,worlds:layers.length-1,open:false,act:null});
 const RC_CAP=5,s_=n=>n==1?'':'s',rowCol=c=>`row ${(c/P.cols|0)+1}, col ${c%P.cols+1}`;
-function rcItems(){const C=P.cols,d=rc.detail,ck=rc.check;   // each item: cells to highlight, first cell (for the row/col hint), reading order
+function rcItems(){const C=P.cols,d=rc.detail,ck=rc.check;   // sorted like the bullets; first = first cell in reading order (the row/col hint)
   return{p:d.pieces.map(g=>({cells:g,first:Math.min(...g)})).sort((a,b)=>b.cells.length-a.cells.length||a.first-b.first),
-    b:ck.blocks2x2.map(([r,c])=>({cells:[r*C+c,r*C+c+1,(r+1)*C+c,(r+1)*C+c+1],first:r*C+c})),
-    k:ck.badClues.map(([r,c,k,got],i)=>({cells:[r*C+c,...d.badSeen[i]],first:r*C+c,k,got}))}}
-function rcHl(){const s=new Set();if(!rc||!rc.open||!rc.act||!rc.detail)return s;
-  const [t,n]=rc.act.split(':'),it=rcItems()[t];if(!it)return s;
-  (n=='x'?it.slice(RC_CAP):it[+n]?[it[+n]]:[]).forEach(x=>x.cells.forEach(c=>s.add(c)));return s}
+    b:ck.blocks2x2.map(([r,c])=>({r,c,first:r*C+c})),
+    k:ck.badClues.map(([r,c,k,got])=>({r,c,first:r*C+c,k,got}))}}
+const DASH=['','6 3.5','1.2 3.6','8 3 1.2 3'];   // line style of canal piece n: solid, dashed, dotted, dash-dot, then again
+const lineSample=n=>`<svg class="rcls" width="30" height="8" aria-hidden="true"><line x1="2" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"${DASH[n%4]?` stroke-dasharray="${DASH[n%4]}"`:''}/></svg>`;
 function rcList(t,items,text,more,sub){const on=k=>rc.act==k?' on':'';
-  let h=items.slice(0,RC_CAP).map((x,i)=>`<button class="rcb${sub?' rcsub':''}${on(t+':'+i)}" data-k="${t}:${i}" aria-pressed="${rc.act==t+':'+i}">${text(x)} <small>(${rowCol(x.first)})</small></button>`).join('');
+  let h=items.slice(0,RC_CAP).map((x,i)=>`<button class="rcb${sub?' rcsub':''}${on(t+':'+i)}" data-k="${t}:${i}" aria-pressed="${rc.act==t+':'+i}">${text(x,i)} <small>(${rowCol(x.first)})</small></button>`).join('');
   if(items.length>RC_CAP){const n=items.length-RC_CAP;h+=`<button class="rcb${sub?' rcsub':''}${on(t+':x')}" data-k="${t}:x" aria-pressed="${rc.act==t+':x'}">${n} more ${more(n)}</button>`}
   return h}
-// the outline of the highlighted set: one SVG path of the unit edges that face a cell outside the set (round caps join the corners, so inside corners have no notch).
-// Edges on the grid's own border are moved 1.5px inward, so the line is not drawn over the border.
-function hlSvg(hl,S){if(!hl.size)return '';const R=P.rows,C=P.cols,vx=x=>x==0?1.5:x==C?C*S-1.5:x*S,vy=y=>y==0?1.5:y==R?R*S-1.5:y*S;let d='';
-  hl.forEach(c=>{const r=(c/C)|0,x=c%C;
-    if(!(r>0&&hl.has(c-C)))d+=`M${vx(x)} ${vy(r)}L${vx(x+1)} ${vy(r)}`;
-    if(!(r<R-1&&hl.has(c+C)))d+=`M${vx(x)} ${vy(r+1)}L${vx(x+1)} ${vy(r+1)}`;
-    if(!(x>0&&hl.has(c-1)))d+=`M${vx(x)} ${vy(r)}L${vx(x)} ${vy(r+1)}`;
-    if(!(x<C-1&&hl.has(c+1)))d+=`M${vx(x+1)} ${vy(r)}L${vx(x+1)} ${vy(r+1)}`});
-  return `<svg class="hlo" width="${C*S}" height="${R*S}" viewBox="0 0 ${C*S} ${R*S}" aria-hidden="true"><path d="${d}"/></svg>`}
+// The report's picture: the board as checked (from the signature), drawn small, with the selected violation as an overlay. Nothing is ever drawn on the play board.
+// Canal: a graph per piece (cell centers joined), a line style and a number per piece. 2x2: an X across the four centers. Clue: rays from the clue's edge to the cells it counts, each counted cell numbered 1, 2, 3...
+function rcSnap(it){const R=P.rows,C=P.cols,S=Math.max(14,Math.min(30,Math.floor(280/C))),sg=rc.sig,sh=(r,c)=>r>=0&&r<R&&c>=0&&c<C&&sg[r*C+c]=='#',
+    ctr=(r,c)=>[(c+.5)*S,(r+.5)*S],lw=Math.max(1.4,S*.06),[t,n]=rc.act?rc.act.split(':'):[];
+  let lines='',marks='';
+  const line=(a,b,w,dash)=>lines+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:''}/>`,
+    lab=(r,c,txt,fs)=>{const [x,y]=ctr(r,c);marks+=`<circle class="snb" cx="${x}" cy="${y}" r="${+(fs*.62).toFixed(1)}"/><text x="${x}" y="${+(y+fs*.36).toFixed(1)}" text-anchor="middle" font-size="${+fs.toFixed(1)}">${txt}</text>`};
+  const sel=list=>n=='all'&&t=='p'?list.map((x,i)=>i):n=='x'?list.map((x,i)=>i).slice(RC_CAP):list[+n]?[+n]:[];
+  if(t=='p')sel(it.p).forEach(i=>{const x=it.p[i],set=new Set(x.cells);
+    x.cells.forEach(c=>{const r=(c/C)|0,cc=c%C;
+      if(cc<C-1&&set.has(c+1))line(ctr(r,cc),ctr(r,cc+1),lw,DASH[i%4]);
+      if(set.has(c+C))line(ctr(r,cc),ctr(r+1,cc),lw,DASH[i%4])});
+    lab((x.first/C)|0,x.first%C,i+1,S*.34)});
+  if(t=='b')sel(it.b).forEach(i=>{const {r,c}=it.b[i];line(ctr(r,c),ctr(r+1,c+1),S*.09);line(ctr(r,c+1),ctr(r+1,c),S*.09)});
+  if(t=='k')sel(it.k).forEach(i=>{const {r:cr,c:cc}=it.k[i],[x0,y0]=ctr(cr,cc);let cnt=0;
+    [[-1,0],[0,1],[1,0],[0,-1]].forEach(([dr,dc])=>{let r=cr+dr,c=cc+dc;const cells=[];
+      while(sh(r,c)){cells.push([r,c]);r+=dr;c+=dc}
+      if(!cells.length)return;
+      const [x1,y1]=ctr(...cells[cells.length-1]);line([x0+dc*S*.43,y0+dr*S*.43],[x1,y1],lw);
+      cells.forEach(([r2,c2])=>lab(r2,c2,++cnt,S*.3))})});
+  let cells='';
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c;cells+=`<i class="sn${sg[i]=='#'?' s':''}">${P.cells[i]!==null?`<b>${P.cells[i]}</b>`:''}</i>`}
+  return `<div class="snw"><div class="snap" style="--ss:${S}px;grid-template-columns:repeat(${C},${S}px)" role="img" aria-label="The board as checked">${cells}</div><svg class="snov" width="${C*S}" height="${R*S}" viewBox="0 0 ${C*S} ${R*S}" aria-hidden="true">${lines}${marks}</svg></div><div class="rcc">Board as checked</div>`}
 function renderRC(){const sec=$('#rc');
-  if(!rc){sec.hidden=true;$('#grid').classList.toggle('old',false);rcLast='';return}
+  if(!rc){sec.hidden=true;rcLast='';$('#rcBox').innerHTML='';$('#rcOld').textContent='';return}
   sec.hidden=false;const old=ruleSig()!==rc.sig,ck=rc.check;
   $('#rcOld').textContent=old?'Outdated: the board differs from the one checked.':'';
-  $('#grid').classList.toggle('old',old);
   let h;
   if(ck.error||!rc.detail)h='The check could not run.';
   else{const it=rcItems();
     h=ck.ok?'<b class="rcv">✓ Valid</b>':`<b class="rcv">✗ Invalid</b><button class="rcsh" data-k="show" aria-expanded="${rc.open}">${rc.open?'Hide':'Show what’s wrong'}</button>`;
     if(!ck.ok&&rc.open){
-      if(it.p.length>1)h+=`<div class="rch">Canal is in ${it.p.length} pieces</div>`+rcList('p',it.p,x=>`${x.cells.length} cell${s_(x.cells.length)}`,n=>'pieces',true);
+      h+=rcSnap(it);
+      if(it.p.length>1)h+=`<button class="rcb${rc.act=='p:all'?' on':''}" data-k="p:all" aria-pressed="${rc.act=='p:all'}">Canal is in ${it.p.length} pieces</button>`+rcList('p',it.p,(x,i)=>`<b>${i+1}</b>${lineSample(i)}${x.cells.length} cell${s_(x.cells.length)}`,n=>'pieces',true);
       h+=rcList('b',it.b,()=>'2x2 shaded block',n=>`2x2 block${s_(n)}`)+rcList('k',it.k,x=>`Clue ${x.k} sees ${x.got} shaded cell${s_(x.got)}`,n=>`clue${s_(n)}`)}
     const notes=[];
     if(ck.unmarked>0)notes.push(`${ck.unmarked} cell${ck.unmarked==1?' is':'s are'} unmarked. The check counts ${ck.unmarked==1?'it':'them'} as unshaded.`);
